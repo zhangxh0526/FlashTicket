@@ -8,4 +8,5 @@ npm run dev
 npm run build
 ```
 
-Set `VITE_API_BASE_URL` to override the default backend base URL of `http://localhost:8080/api`.
+The default API base path is `/api`; Vite proxies that path to `http://localhost:8080` in development.
+Set `VITE_API_BASE_URL` to override the API base for deployed or custom environments.

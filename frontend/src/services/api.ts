@@ -2,6 +2,12 @@ import axios, { AxiosHeaders, type AxiosError, type AxiosResponse } from 'axios'
 
 export const TOKEN_STORAGE_KEY = 'flashticket.token'
 export const ROLE_STORAGE_KEY = 'flashticket.role'
+export const AUTH_EXPIRED_EVENT = 'flashticket:auth-expired'
+
+export interface AuthExpiredDetail {
+  message: string
+  status?: number
+}
 
 export interface ApiEnvelope<T> {
   success: boolean
@@ -23,7 +29,7 @@ export class ApiRequestError extends Error {
 }
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
 })
 
 api.interceptors.request.use((config) => {
@@ -77,16 +83,50 @@ export function getErrorMessage(error: unknown): string {
 
 function normalizeApiError(error: AxiosError): ApiRequestError {
   const responseData = error.response?.data
+  const status = error.response?.status
+  const authFailure = isSessionFailure(status, error.config?.url)
+  const fallbackMessage = authFailure
+    ? sessionFailureMessage(status)
+    : error.message || 'Request failed'
+  const apiError = isApiEnvelope<unknown>(responseData)
+    ? new ApiRequestError(responseData.message || fallbackMessage, responseData.code, status)
+    : new ApiRequestError(fallbackMessage, undefined, status)
 
-  if (isApiEnvelope<unknown>(responseData)) {
-    return new ApiRequestError(
-      responseData.message || 'Request failed',
-      responseData.code,
-      error.response?.status,
-    )
+  if (authFailure) {
+    clearStoredSession()
+    emitAuthExpired(apiError.message, status)
   }
 
-  return new ApiRequestError(error.message || 'Request failed', undefined, error.response?.status)
+  return apiError
+}
+
+function isSessionFailure(status: number | undefined, url: string | undefined): boolean {
+  return (status === 401 || status === 403) && !isAuthEndpoint(url)
+}
+
+function isAuthEndpoint(url: string | undefined): boolean {
+  return typeof url === 'string' && /(^|\/)auth\//.test(url)
+}
+
+function sessionFailureMessage(status: number | undefined): string {
+  if (status === 403) {
+    return 'Access denied. Sign in with an authorized account.'
+  }
+
+  return 'Session expired. Sign in again.'
+}
+
+function clearStoredSession(): void {
+  localStorage.removeItem(TOKEN_STORAGE_KEY)
+  localStorage.removeItem(ROLE_STORAGE_KEY)
+}
+
+function emitAuthExpired(message: string, status: number | undefined): void {
+  window.dispatchEvent(
+    new CustomEvent<AuthExpiredDetail>(AUTH_EXPIRED_EVENT, {
+      detail: { message, status },
+    }),
+  )
 }
 
 function isApiEnvelope<T>(value: unknown): value is ApiEnvelope<T> {

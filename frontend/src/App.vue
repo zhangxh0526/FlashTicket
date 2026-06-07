@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
+import { computed, onMounted, onUnmounted, type Component } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ClipboardList, LogOut, Shield, Ticket, TrainFront, UserCircle } from 'lucide-vue-next'
 
+import { AUTH_EXPIRED_EVENT, type AuthExpiredDetail } from './services/api'
 import { useAuthStore } from './stores/auth'
 
 interface NavItem {
@@ -30,9 +31,34 @@ const navItems = computed<NavItem[]>(() => {
   ].filter((item) => !item.adminOnly || auth.isAdmin)
 })
 
+onMounted(() => {
+  window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
+})
+
+onUnmounted(() => {
+  window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
+})
+
 function logout(): void {
   auth.logout()
   router.push({ name: 'login' })
+}
+
+function handleAuthExpired(event: Event): void {
+  const detail = (event as CustomEvent<AuthExpiredDetail>).detail
+  const currentRoute = router.currentRoute.value
+
+  auth.logout()
+
+  if (currentRoute.name !== 'login') {
+    void router.push({
+      name: 'login',
+      query: {
+        redirect: currentRoute.fullPath,
+        session: detail?.status === 403 ? 'forbidden' : 'expired',
+      },
+    })
+  }
 }
 </script>
 

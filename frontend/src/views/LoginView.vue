@@ -19,6 +19,18 @@ const error = ref('')
 const loading = ref(false)
 
 const modeLabel = computed(() => (mode.value === 'login' ? 'Sign in' : 'Create account'))
+const sessionMessage = computed(() => {
+  if (route.query.session === 'forbidden') {
+    return 'Access denied. Sign in with an authorized account.'
+  }
+
+  if (route.query.session === 'expired') {
+    return 'Session expired. Sign in again.'
+  }
+
+  return ''
+})
+const displayedError = computed(() => error.value || sessionMessage.value)
 const submitDisabled = computed(
   () => loading.value || username.value.trim().length === 0 || password.value.length === 0,
 )
@@ -63,12 +75,11 @@ async function submit(): Promise<void> {
     </div>
 
     <form class="form-panel" @submit.prevent="submit">
-      <div class="segmented-control" role="tablist" aria-label="Authentication mode">
+      <div class="segmented-control" aria-label="Authentication mode">
         <button
           type="button"
           :class="{ active: mode === 'login' }"
-          role="tab"
-          :aria-selected="mode === 'login'"
+          :aria-pressed="mode === 'login'"
           @click="setMode('login')"
         >
           <LogIn :size="16" aria-hidden="true" />
@@ -77,8 +88,7 @@ async function submit(): Promise<void> {
         <button
           type="button"
           :class="{ active: mode === 'register' }"
-          role="tab"
-          :aria-selected="mode === 'register'"
+          :aria-pressed="mode === 'register'"
           @click="setMode('register')"
         >
           <UserPlus :size="16" aria-hidden="true" />
@@ -103,7 +113,7 @@ async function submit(): Promise<void> {
       </label>
 
       <p v-if="mode === 'register'" class="field-hint">Registration requires 3+ username characters and 6+ password characters.</p>
-      <p v-if="error" class="alert error-alert" role="alert">{{ error }}</p>
+      <p v-if="displayedError" class="alert error-alert" role="alert">{{ displayedError }}</p>
 
       <button class="primary-button full-width" type="submit" :disabled="submitDisabled">
         <LoaderCircle v-if="loading" class="spin" :size="16" aria-hidden="true" />

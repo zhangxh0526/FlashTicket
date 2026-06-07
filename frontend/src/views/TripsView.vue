@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { LoaderCircle, RefreshCw, TicketCheck } from 'lucide-vue-next'
 
-import { api, apiData, getErrorMessage } from '../services/api'
+import { ApiRequestError, api, apiData, getErrorMessage } from '../services/api'
 
 interface Trip {
   id: number
@@ -26,6 +26,7 @@ const loading = ref(false)
 const error = ref('')
 const reservingTripId = ref<number | null>(null)
 const reservation = ref<ReserveResult | null>(null)
+const pendingIdempotencyKeys = ref<Record<string, string>>({})
 
 const hasTrips = computed(() => trips.value.length > 0)
 
@@ -52,14 +53,20 @@ async function reserveTrip(trip: Trip): Promise<void> {
   reservation.value = null
 
   try {
+    const idempotencyKey = getPendingIdempotencyKey(trip.id)
+
     reservation.value = await apiData<ReserveResult>(
       api.post('/reservations', {
         tripId: trip.id,
-        idempotencyKey: buildIdempotencyKey(trip.id),
+        idempotencyKey,
       }),
     )
+    clearPendingIdempotencyKey(trip.id)
     await loadTrips()
   } catch (caughtError) {
+    if (shouldClearIdempotencyKey(caughtError)) {
+      clearPendingIdempotencyKey(trip.id)
+    }
     error.value = getErrorMessage(caughtError)
   } finally {
     reservingTripId.value = null
@@ -80,6 +87,43 @@ function buildIdempotencyKey(tripId: number): string {
   }
 
   return `trip-${tripId}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function getPendingIdempotencyKey(tripId: number): string {
+  const mapKey = String(tripId)
+  const existingKey = pendingIdempotencyKeys.value[mapKey]
+
+  if (existingKey) {
+    return existingKey
+  }
+
+  const nextKey = buildIdempotencyKey(tripId)
+  pendingIdempotencyKeys.value = {
+    ...pendingIdempotencyKeys.value,
+    [mapKey]: nextKey,
+  }
+
+  return nextKey
+}
+
+function clearPendingIdempotencyKey(tripId: number): void {
+  const mapKey = String(tripId)
+  const nextKeys = { ...pendingIdempotencyKeys.value }
+  delete nextKeys[mapKey]
+  pendingIdempotencyKeys.value = nextKeys
+}
+
+function shouldClearIdempotencyKey(errorValue: unknown): boolean {
+  if (!(errorValue instanceof ApiRequestError)) {
+    return false
+  }
+
+  return (
+    errorValue.code === 'OUT_OF_STOCK' ||
+    errorValue.code === 'BAD_REQUEST' ||
+    errorValue.status === 400 ||
+    errorValue.status === 409
+  )
 }
 
 function formatDateTime(value: string): string {
