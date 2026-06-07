@@ -12,11 +12,12 @@ import org.junit.jupiter.api.Test;
 class JwtServiceTest {
 
     private static final Instant BASE = Instant.parse("2026-06-07T10:00:00Z");
+    private static final String TEST_SECRET = "test-secret-for-jwt-service-32-chars-minimum";
 
     @Test
     void issuedTokenParsesUsernameAndRole() {
         JwtService service = new JwtService(
-                "test-secret-for-jwt-service",
+                TEST_SECRET,
                 Duration.ofHours(1),
                 Clock.fixed(BASE, ZoneOffset.UTC));
         User user = new User("alice", "hash", Role.ADMIN, true, BASE);
@@ -33,7 +34,7 @@ class JwtServiceTest {
     @Test
     void tamperedTokenIsRejected() {
         JwtService service = new JwtService(
-                "test-secret-for-jwt-service",
+                TEST_SECRET,
                 Duration.ofHours(1),
                 Clock.fixed(BASE, ZoneOffset.UTC));
         User user = new User("alice", "hash", Role.USER, true, BASE);
@@ -44,5 +45,48 @@ class JwtServiceTest {
         assertThatThrownBy(() -> service.parse(tampered))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("invalid token");
+    }
+
+    @Test
+    void expiredTokenIsRejected() {
+        JwtService issuer = new JwtService(
+                TEST_SECRET,
+                Duration.ofSeconds(1),
+                Clock.fixed(BASE, ZoneOffset.UTC));
+        String token = issuer.issueToken(new User("alice", "hash", Role.USER, true, BASE));
+        JwtService parser = new JwtService(
+                TEST_SECRET,
+                Duration.ofSeconds(1),
+                Clock.fixed(BASE.plusSeconds(2), ZoneOffset.UTC));
+
+        assertThatThrownBy(() -> parser.parse(token))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("invalid token");
+        assertThat(parser.validate(token)).isEmpty();
+    }
+
+    @Test
+    void missingSecretIsRejected() {
+        assertThatThrownBy(() -> new JwtService(null, Duration.ofHours(1), Clock.fixed(BASE, ZoneOffset.UTC)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("jwt secret is required");
+    }
+
+    @Test
+    void shortSecretIsRejected() {
+        assertThatThrownBy(() -> new JwtService("short-secret", Duration.ofHours(1), Clock.fixed(BASE, ZoneOffset.UTC)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("jwt secret must be at least 32 characters");
+    }
+
+    @Test
+    void validateRejectsNullAndMalformedTokensWithoutThrowing() {
+        JwtService service = new JwtService(
+                TEST_SECRET,
+                Duration.ofHours(1),
+                Clock.fixed(BASE, ZoneOffset.UTC));
+
+        assertThat(service.validate(null)).isEmpty();
+        assertThat(service.validate("not-a-jwt")).isEmpty();
     }
 }

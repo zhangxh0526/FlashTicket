@@ -4,6 +4,7 @@ import com.flashticket.auth.dto.LoginRequest;
 import com.flashticket.auth.dto.RegisterRequest;
 import com.flashticket.auth.dto.TokenResponse;
 import com.flashticket.common.TimeProvider;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -27,7 +28,7 @@ public class AuthService {
 
     public TokenResponse register(RegisterRequest request) {
         if (userRepository.findByUsername(request.username()).isPresent()) {
-            throw new IllegalArgumentException("username already exists");
+            throw new DuplicateUsernameException("username already exists");
         }
 
         User user = new User(
@@ -36,7 +37,12 @@ public class AuthService {
                 Role.USER,
                 true,
                 timeProvider.now());
-        User saved = userRepository.save(user);
+        User saved;
+        try {
+            saved = userRepository.save(user);
+        } catch (DataIntegrityViolationException ex) {
+            throw new DuplicateUsernameException("username already exists");
+        }
 
         return tokenResponse(saved);
     }
@@ -45,7 +51,7 @@ public class AuthService {
         User user = userRepository.findByUsername(request.username())
                 .filter(User::isEnabled)
                 .filter(candidate -> passwordService.matches(request.password(), candidate.getPasswordHash()))
-                .orElseThrow(() -> new IllegalArgumentException("invalid username or password"));
+                .orElseThrow(() -> new AuthenticationFailedException("invalid username or password"));
 
         return tokenResponse(user);
     }

@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.flashticket.auth.AuthenticationFailedException;
+import com.flashticket.auth.DuplicateUsernameException;
 import jakarta.validation.ConstraintViolationException;
 import java.lang.reflect.Method;
 import java.time.Instant;
@@ -101,15 +103,35 @@ class CommonLayerTest {
         ApiResponse<Void> constraintResponse = handler.handleConstraint(
                 new ConstraintViolationException("constraint failed", Set.of()));
         assertEquals("constraint failed", constraintResponse.message());
+
+        Method authFailed = GlobalExceptionHandler.class.getMethod(
+                "handleAuthenticationFailed", AuthenticationFailedException.class);
+        assertHandler(authFailed, AuthenticationFailedException.class, HttpStatus.UNAUTHORIZED);
+        ApiResponse<Void> authResponse = handler.handleAuthenticationFailed(
+                new AuthenticationFailedException("invalid username or password"));
+        assertEquals("UNAUTHORIZED", authResponse.code());
+        assertEquals("invalid username or password", authResponse.message());
+
+        Method duplicateUsername = GlobalExceptionHandler.class.getMethod(
+                "handleDuplicateUsername", DuplicateUsernameException.class);
+        assertHandler(duplicateUsername, DuplicateUsernameException.class, HttpStatus.CONFLICT);
+        ApiResponse<Void> duplicateResponse = handler.handleDuplicateUsername(
+                new DuplicateUsernameException("username already exists"));
+        assertEquals("CONFLICT", duplicateResponse.code());
+        assertEquals("username already exists", duplicateResponse.message());
     }
 
     private static void assertHandler(Method method, Class<?> handledType) {
+        assertHandler(method, handledType, HttpStatus.BAD_REQUEST);
+    }
+
+    private static void assertHandler(Method method, Class<?> handledType, HttpStatus expectedStatus) {
         ExceptionHandler exceptionHandler = method.getAnnotation(ExceptionHandler.class);
         ResponseStatus responseStatus = method.getAnnotation(ResponseStatus.class);
 
         assertNotNull(exceptionHandler);
         assertArrayEquals(new Class<?>[] { handledType }, exceptionHandler.value());
         assertNotNull(responseStatus);
-        assertEquals(HttpStatus.BAD_REQUEST, responseStatus.value());
+        assertEquals(expectedStatus, responseStatus.value());
     }
 }

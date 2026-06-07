@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.mockito.ArgumentCaptor;
 
 class AuthServiceTest {
@@ -27,7 +28,7 @@ class AuthServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PasswordService passwordService = new PasswordService();
     private final JwtService jwtService = new JwtService(
-            "test-secret-for-auth-service",
+            "test-secret-for-auth-service-32-chars-minimum",
             Duration.ofHours(1),
             Clock.fixed(BASE, ZoneOffset.UTC));
     private final TimeProvider timeProvider = mock(TimeProvider.class);
@@ -43,9 +44,20 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(new User("alice", "hash", Role.USER, true, BASE)));
 
         assertThatThrownBy(() -> authService.register(new RegisterRequest("alice", "password123")))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(DuplicateUsernameException.class)
                 .hasMessage("username already exists");
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerConvertsSaveRaceToDuplicateUsername() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.empty());
+        when(timeProvider.now()).thenReturn(BASE);
+        when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        assertThatThrownBy(() -> authService.register(new RegisterRequest("alice", "password123")))
+                .isInstanceOf(DuplicateUsernameException.class)
+                .hasMessage("username already exists");
     }
 
     @Test
@@ -78,7 +90,7 @@ class AuthServiceTest {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("alice", "password123")))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(AuthenticationFailedException.class)
                 .hasMessage("invalid username or password");
     }
 
@@ -89,7 +101,7 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(new User("alice", hash, Role.USER, false, BASE)));
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("alice", "password123")))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(AuthenticationFailedException.class)
                 .hasMessage("invalid username or password");
     }
 
@@ -100,7 +112,7 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(new User("alice", hash, Role.USER, true, BASE)));
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("alice", "wrong-password")))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(AuthenticationFailedException.class)
                 .hasMessage("invalid username or password");
     }
 

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
+    private static final int MIN_SECRET_LENGTH = 32;
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
@@ -32,7 +33,7 @@ public class JwtService {
 
     @Autowired
     public JwtService(
-            @Value("${flashticket.jwt.secret:dev-only-change-me-flashticket-jwt-secret}") String secret,
+            @Value("${flashticket.jwt.secret}") String secret,
             @Value("${flashticket.jwt.ttl:PT2H}") Duration ttl) {
         this(secret, ttl, Clock.systemUTC());
     }
@@ -40,6 +41,9 @@ public class JwtService {
     JwtService(String secret, Duration ttl, Clock clock) {
         if (secret == null || secret.isBlank()) {
             throw new IllegalArgumentException("jwt secret is required");
+        }
+        if (secret.length() < MIN_SECRET_LENGTH) {
+            throw new IllegalArgumentException("jwt secret must be at least 32 characters");
         }
         if (ttl == null || ttl.isZero() || ttl.isNegative()) {
             throw new IllegalArgumentException("jwt ttl must be positive");
@@ -63,6 +67,9 @@ public class JwtService {
 
     public TokenClaims parse(String token) {
         try {
+            if (token == null || token.isBlank()) {
+                throw new IllegalArgumentException("invalid token");
+            }
             String[] parts = token.split("\\.", -1);
             if (parts.length != 3 || parts[0].isBlank() || parts[1].isBlank() || parts[2].isBlank()) {
                 throw new IllegalArgumentException("invalid token");
@@ -87,7 +94,7 @@ public class JwtService {
             }
 
             return new TokenClaims(username, role, expiresAt);
-        } catch (IllegalArgumentException ex) {
+        } catch (RuntimeException ex) {
             throw new IllegalArgumentException("invalid token");
         }
     }
@@ -95,7 +102,7 @@ public class JwtService {
     public Optional<TokenClaims> validate(String token) {
         try {
             return Optional.of(parse(token));
-        } catch (IllegalArgumentException ex) {
+        } catch (RuntimeException ex) {
             return Optional.empty();
         }
     }

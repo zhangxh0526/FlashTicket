@@ -1,5 +1,7 @@
 package com.flashticket.common;
 
+import com.flashticket.auth.AuthenticationFailedException;
+import com.flashticket.auth.DuplicateUsernameException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -23,6 +25,18 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleConstraint(ConstraintViolationException ex) {
         return ApiResponse.fail(ErrorCode.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(AuthenticationFailedException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ApiResponse<Void> handleAuthenticationFailed(AuthenticationFailedException ex) {
+        return ApiResponse.fail(ErrorCode.UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateUsernameException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiResponse<Void> handleDuplicateUsername(DuplicateUsernameException ex) {
+        return ApiResponse.fail(ErrorCode.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
