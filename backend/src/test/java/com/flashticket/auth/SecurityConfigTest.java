@@ -87,6 +87,20 @@ class SecurityConfigTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void authApiIsPublic() throws Exception {
+        mockMvc.perform(get("/api/auth/probe"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("auth"));
+    }
+
+    @Test
+    void tripQueryApiIsPublicForGetRequests() throws Exception {
+        mockMvc.perform(get("/api/trips/probe"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("trip"));
+    }
+
     private String bearerToken(Role role) {
         User user = new User("security-" + role.name().toLowerCase(), "hash", role, true, Instant.now());
         return "Bearer " + jwtService.issueToken(user);
@@ -107,6 +121,16 @@ class SecurityConfigTest {
         @GetMapping("/api/probe")
         String api() {
             return "api";
+        }
+
+        @GetMapping("/api/auth/probe")
+        String auth() {
+            return "auth";
+        }
+
+        @GetMapping("/api/trips/probe")
+        String trip() {
+            return "trip";
         }
 
         @GetMapping("/api/admin/probe")
