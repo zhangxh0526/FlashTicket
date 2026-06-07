@@ -22,3 +22,6 @@
 - Task 1 规格审查通过。
 - Task 1 质量审查发现 `backend/mvnw` 可执行位问题，已修复为 `100755`。
 - Task 1 质量复查通过，最新实现提交为 `1305b3a`。
+- Task 2 Backend Common Layer 完成：添加 `ApiResponse`、`ErrorCode`、`TimeProvider`、`GlobalExceptionHandler` 和 `CommonLayerTest`。
+- Task 2 规格审查通过。
+- Task 2 质量审查通过；仅记录测试层面 Minor，不阻断后续开发。

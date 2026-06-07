@@ -234,7 +234,7 @@ Expected: commit succeeds.
 - Create: `backend\src\main\java\com\flashticket\common\GlobalExceptionHandler.java`
 - Create: `backend\src\main\java\com\flashticket\common\TimeProvider.java`
 
-- [ ] **Step 1: Create ApiResponse**
+- [x] **Step 1: Create ApiResponse**
 
 ```java
 package com.flashticket.common;
@@ -250,7 +250,7 @@ public record ApiResponse<T>(boolean success, String code, String message, T dat
 }
 ```
 
-- [ ] **Step 2: Create ErrorCode**
+- [x] **Step 2: Create ErrorCode**
 
 ```java
 package com.flashticket.common;
@@ -268,7 +268,7 @@ public enum ErrorCode {
 }
 ```
 
-- [ ] **Step 3: Create TimeProvider**
+- [x] **Step 3: Create TimeProvider**
 
 ```java
 package com.flashticket.common;
@@ -284,7 +284,7 @@ public class TimeProvider {
 }
 ```
 
-- [ ] **Step 4: Create GlobalExceptionHandler**
+- [x] **Step 4: Create GlobalExceptionHandler**
 
 ```java
 package com.flashticket.common;
@@ -322,7 +322,7 @@ public class GlobalExceptionHandler {
 }
 ```
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 Run from `backend`:
 
@@ -332,7 +332,7 @@ rtk .\mvnw.cmd test
 
 Expected: build succeeds.
 
-- [ ] **Step 6: Commit common layer**
+- [x] **Step 6: Commit common layer**
 
 ```powershell
 rtk git add backend/src/main/java/com/flashticket/common
