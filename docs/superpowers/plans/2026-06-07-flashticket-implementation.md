@@ -825,6 +825,7 @@ rtk git commit -m "feat: add ticket catalog endpoints"
 
 **Files:**
 - Create: `backend\src\main\java\com\flashticket\reservation\InventoryGateway.java`
+- Create: `backend\src\main\java\com\flashticket\reservation\DatabaseInventoryGateway.java`
 - Create: `backend\src\main\java\com\flashticket\reservation\InMemoryInventoryGateway.java`
 - Create: `backend\src\main\java\com\flashticket\reservation\ReservationService.java`
 - Create: `backend\src\main\java\com\flashticket\reservation\ReservationController.java`
@@ -855,7 +856,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile({"test", "dev"})
+@Profile("test-memory")
 public class InMemoryInventoryGateway implements InventoryGateway {
     private final Map<Long, AtomicInteger> stock = new ConcurrentHashMap<>();
 
@@ -888,6 +889,8 @@ public class InMemoryInventoryGateway implements InventoryGateway {
     }
 }
 ```
+
+The default non-Redis runtime uses `DatabaseInventoryGateway`, which performs an atomic conditional update against `ticket_inventory`. `InMemoryInventoryGateway` remains a focused test utility for concurrent no-oversell behavior.
 
 - [ ] **Step 3: Write no-oversell concurrent test**
 
