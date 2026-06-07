@@ -16,9 +16,9 @@
 | Phase | Status | Output |
 | --- | --- | --- |
 | 1. 读取题目与课程要求 | complete | `findings.md` 中的题目转写与要求摘要 |
-| 2. 系统选型与范围收敛 | in_progress | 2-3 个候选系统方案、推荐方案 |
-| 3. 设计文档确认 | in_progress | `docs/superpowers/specs/2026-06-06-flashticket-design.md` |
-| 4. 实现计划拆分 | pending | 每日任务、模块边界、测试与部署路径 |
+| 2. 系统选型与范围收敛 | complete | 2-3 个候选系统方案、推荐方案 |
+| 3. 设计文档确认 | complete | `docs/superpowers/specs/2026-06-06-flashticket-design.md` |
+| 4. 实现计划拆分 | complete | `docs/superpowers/plans/2026-06-07-flashticket-implementation.md` |
 | 5. 系统开发 | pending | 可运行前后端、数据库、缓存/队列/限流等关键能力 |
 | 6. 验证与压测 | pending | 单元/接口测试、并发压测、安全检查记录 |
 | 7. 报告素材整理 | pending | 报告大纲、图表清单、文字初稿素材 |

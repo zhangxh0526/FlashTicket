@@ -12,3 +12,7 @@
 - 用户确认系统设计通过。
 - 写入正式设计规格文档：`docs/superpowers/specs/2026-06-06-flashticket-design.md`。
 - 添加 `.gitignore`，避免后续公开仓库时提交题目图片中的个人联系电话和常见构建产物。
+- 用户要求继续，进入实现计划阶段。
+- 创建实现分支：`feature/flashticket-system`。
+- 写入实现计划：`docs/superpowers/plans/2026-06-07-flashticket-implementation.md`。
+- 完成实现计划自检，修正测试依赖和订单 getter/Repository 方法说明。
