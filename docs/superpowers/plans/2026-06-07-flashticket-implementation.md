@@ -977,7 +977,7 @@ rtk git commit -m "feat: add reservation no-oversell core"
 - Modify: `backend\src\main\resources\application.yml`
 - Test: `backend\src\test\java\com\flashticket\reservation\RedisInventoryGatewayScriptTest.java`
 
-- [ ] **Step 1: Implement Redis Lua gateway**
+- [x] **Step 1: Implement Redis Lua gateway**
 
 ```java
 package com.flashticket.reservation;
@@ -1031,7 +1031,7 @@ public class RedisInventoryGateway implements InventoryGateway {
 }
 ```
 
-- [ ] **Step 2: Configure Redis profile**
+- [x] **Step 2: Configure Redis profile**
 
 Write `application-dev.yml`:
 
@@ -1058,7 +1058,7 @@ spring:
       port: 6379
 ```
 
-- [ ] **Step 3: Run non-Redis tests**
+- [x] **Step 3: Run non-Redis tests**
 
 ```powershell
 rtk .\mvnw.cmd test
@@ -1066,7 +1066,7 @@ rtk .\mvnw.cmd test
 
 Expected: tests pass without requiring Redis because default profile remains `dev`.
 
-- [ ] **Step 4: Commit Redis gateway**
+- [x] **Step 4: Commit Redis gateway**
 
 ```powershell
 rtk git add backend/src/main/java/com/flashticket/reservation/RedisInventoryGateway.java backend/src/main/resources
