@@ -43,3 +43,6 @@
 - Task 7 Redis Inventory Gateway 完成：`redis` profile 下使用 Lua 原子扣减库存，默认 profile 不连接 Redis。
 - Task 7 质量审查发现 mocked Redis 测试未验证 Lua 脚本内容，已补充脚本内容和非法数量测试。
 - Task 7 最终规格复审通过，质量复审通过；后端测试 76 个通过。
+- Task 8 Order Payment and Expiry 完成：预约生成订单、订单列表/详情、模拟支付、过期取消释放库存。
+- Task 8 审查发现重复订单/重复支付/重复释放、支付与过期竞争、事务边界和释放重试问题，已通过多轮提交修复。
+- Task 8 最终规格复审通过，质量复审通过；后端测试 111 个通过。

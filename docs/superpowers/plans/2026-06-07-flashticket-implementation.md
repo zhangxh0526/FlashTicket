@@ -1085,7 +1085,7 @@ rtk git commit -m "feat: add Redis inventory gateway"
 - Create: `backend\src\main\java\com\flashticket\payment\PaymentController.java`
 - Test: `backend\src\test\java\com\flashticket\order\OrderServiceTest.java`
 
-- [ ] **Step 1: Write order expiry service test**
+- [x] **Step 1: Write order expiry service test**
 
 ```java
 package com.flashticket.order;
@@ -1109,7 +1109,7 @@ class OrderServiceTest {
 }
 ```
 
-- [ ] **Step 2: Implement OrderResponse**
+- [x] **Step 2: Implement OrderResponse**
 
 ```java
 package com.flashticket.order.dto;
@@ -1120,7 +1120,7 @@ public record OrderResponse(String orderNo, Long tripId, String status, int amou
 }
 ```
 
-- [ ] **Step 3: Implement payment state rule**
+- [x] **Step 3: Implement payment state rule**
 
 In `PaymentService`, enforce:
 
@@ -1133,7 +1133,7 @@ public void pay(String orderNo) {
 }
 ```
 
-- [ ] **Step 4: Implement expiry job**
+- [x] **Step 4: Implement expiry job**
 
 ```java
 package com.flashticket.order;
@@ -1196,7 +1196,7 @@ public interface TicketOrderRepository extends JpaRepository<TicketOrder, Long> 
 }
 ```
 
-- [ ] **Step 5: Run order tests**
+- [x] **Step 5: Run order tests**
 
 ```powershell
 rtk .\mvnw.cmd -Dtest=OrderServiceTest test
@@ -1204,7 +1204,7 @@ rtk .\mvnw.cmd -Dtest=OrderServiceTest test
 
 Expected: order expiry behavior passes.
 
-- [ ] **Step 6: Commit order and payment**
+- [x] **Step 6: Commit order and payment**
 
 ```powershell
 rtk git add backend/src/main/java/com/flashticket/order backend/src/main/java/com/flashticket/payment backend/src/test/java/com/flashticket/order
