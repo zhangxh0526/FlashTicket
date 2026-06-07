@@ -38,7 +38,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ReservationServiceTest {
 
@@ -56,11 +58,16 @@ class ReservationServiceTest {
             reservationRepository,
             inventoryGateway,
             timeProvider,
-            orderService);
+            orderService,
+            inlineTransaction());
 
     @BeforeEach
     void stubOrderCreation() {
         when(orderService.createPendingOrderIfAbsent(any(Reservation.class))).thenAnswer(invocation -> {
+            Reservation reservation = invocation.getArgument(0);
+            return order("O-" + reservation.getId(), reservation);
+        });
+        when(orderService.createPendingOrderInCurrentTransaction(any(Reservation.class))).thenAnswer(invocation -> {
             Reservation reservation = invocation.getArgument(0);
             return order("O-" + reservation.getId(), reservation);
         });
@@ -173,7 +180,7 @@ class ReservationServiceTest {
             ReflectionTestUtils.setField(saved, "id", 30L);
             return saved;
         });
-        when(orderService.createPendingOrderIfAbsent(any(Reservation.class))).thenThrow(failure);
+        when(orderService.createPendingOrderInCurrentTransaction(any(Reservation.class))).thenThrow(failure);
 
         assertThatThrownBy(() -> reservationService.reserve("alice", new ReserveTicketRequest(20L, "key-1")))
                 .isSameAs(failure);
@@ -181,13 +188,14 @@ class ReservationServiceTest {
     }
 
     @Test
-    void reserveHasTransactionBoundaryForReservationAndOrderCreation() throws Exception {
+    void reserveDoesNotUseMethodTransactionSoDuplicateRecoveryRunsOutsideFailedWriteTransaction() throws Exception {
         Method reserve = ReservationService.class.getMethod(
                 "reserve",
                 String.class,
                 ReserveTicketRequest.class);
 
-        assertThat(reserve.getAnnotation(Transactional.class)).isNotNull();
+        assertThat(reserve.getAnnotations()).extracting(annotation -> annotation.annotationType().getSimpleName())
+                .doesNotContain("Transactional");
     }
 
     @Test
@@ -335,5 +343,14 @@ class ReservationServiceTest {
                 reservation.getCreatedAt());
         ReflectionTestUtils.setField(order, "id", reservation.getId() + 100L);
         return order;
+    }
+
+    private static TransactionOperations inlineTransaction() {
+        return new TransactionOperations() {
+            @Override
+            public <T> T execute(TransactionCallback<T> action) {
+                return action.doInTransaction(new SimpleTransactionStatus());
+            }
+        };
     }
 }

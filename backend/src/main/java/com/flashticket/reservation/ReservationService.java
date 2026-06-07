@@ -13,9 +13,13 @@ import com.flashticket.ticket.TripRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class ReservationService {
@@ -31,27 +35,48 @@ public class ReservationService {
     private final InventoryGateway inventoryGateway;
     private final TimeProvider timeProvider;
     private final OrderService orderService;
+    private final TransactionOperations reservationWriteTransaction;
     private final Object[] idempotencyLocks = new Object[IDEMPOTENCY_LOCK_STRIPES];
 
+    @Autowired
     public ReservationService(
             UserRepository userRepository,
             TripRepository tripRepository,
             ReservationRepository reservationRepository,
             InventoryGateway inventoryGateway,
             TimeProvider timeProvider,
-            OrderService orderService) {
+            OrderService orderService,
+            PlatformTransactionManager transactionManager) {
+        this(
+                userRepository,
+                tripRepository,
+                reservationRepository,
+                inventoryGateway,
+                timeProvider,
+                orderService,
+                requiresNewTransaction(transactionManager));
+    }
+
+    ReservationService(
+            UserRepository userRepository,
+            TripRepository tripRepository,
+            ReservationRepository reservationRepository,
+            InventoryGateway inventoryGateway,
+            TimeProvider timeProvider,
+            OrderService orderService,
+            TransactionOperations reservationWriteTransaction) {
         this.userRepository = userRepository;
         this.tripRepository = tripRepository;
         this.reservationRepository = reservationRepository;
         this.inventoryGateway = inventoryGateway;
         this.timeProvider = timeProvider;
         this.orderService = orderService;
+        this.reservationWriteTransaction = reservationWriteTransaction;
         for (int i = 0; i < idempotencyLocks.length; i++) {
             idempotencyLocks[i] = new Object();
         }
     }
 
-    @Transactional
     public ReserveTicketResponse reserve(String username, ReserveTicketRequest request) {
         User user = userRepository.findByUsername(username)
                 .filter(User::isEnabled)
@@ -77,16 +102,8 @@ public class ReservationService {
         }
 
         try {
-            Instant now = timeProvider.now();
-            Reservation reservation = new Reservation(
-                    user.getId(),
-                    trip.getId(),
-                    idempotencyKey,
-                    RESERVED,
-                    now.plus(RESERVATION_TTL),
-                    now);
-            // Flush here so a database race is visible before returning without releasing stock.
-            return toResponse(reservationRepository.saveAndFlush(reservation));
+            return reservationWriteTransaction.execute(
+                    status -> createReservationInCurrentTransaction(user, trip, idempotencyKey));
         } catch (DataIntegrityViolationException ex) {
             inventoryGateway.release(trip.getId(), RESERVATION_QUANTITY);
             return reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(
@@ -101,8 +118,30 @@ public class ReservationService {
         }
     }
 
+    private ReserveTicketResponse createReservationInCurrentTransaction(
+            User user,
+            Trip trip,
+            String idempotencyKey) {
+        Instant now = timeProvider.now();
+        Reservation reservation = new Reservation(
+                user.getId(),
+                trip.getId(),
+                idempotencyKey,
+                RESERVED,
+                now.plus(RESERVATION_TTL),
+                now);
+        // Flush here so a database race rolls back this write transaction before duplicate recovery.
+        Reservation savedReservation = reservationRepository.saveAndFlush(reservation);
+        TicketOrder order = orderService.createPendingOrderInCurrentTransaction(savedReservation);
+        return toResponse(savedReservation, order);
+    }
+
     private ReserveTicketResponse toResponse(Reservation reservation) {
         TicketOrder order = orderService.createPendingOrderIfAbsent(reservation);
+        return toResponse(reservation, order);
+    }
+
+    private ReserveTicketResponse toResponse(Reservation reservation, TicketOrder order) {
         return new ReserveTicketResponse(reservation.getId(), order.getOrderNo(), reservation.getStatus());
     }
 
@@ -111,5 +150,11 @@ public class ReservationService {
                 Objects.hash(userId, tripId, idempotencyKey),
                 idempotencyLocks.length);
         return idempotencyLocks[index];
+    }
+
+    private static TransactionOperations requiresNewTransaction(PlatformTransactionManager transactionManager) {
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return transactionTemplate;
     }
 }

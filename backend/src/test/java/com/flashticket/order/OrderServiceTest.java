@@ -22,6 +22,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 
 class OrderServiceTest {
 
@@ -29,7 +32,10 @@ class OrderServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final TicketOrderRepository orderRepository = mock(TicketOrderRepository.class);
-    private final OrderService orderService = new OrderService(userRepository, orderRepository);
+    private final OrderService orderService = new OrderService(
+            userRepository,
+            orderRepository,
+            inlineTransaction());
 
     @Test
     void createPendingOrderForReservationSavesOneMvpOrderUsingReservationExpiry() {
@@ -75,6 +81,7 @@ class OrderServiceTest {
         Reservation reservation = reservation(30L, 10L, 20L);
         TicketOrder existing = order("O-30", 10L, 20L, 30L, BASE.plus(Duration.ofMinutes(15)), BASE);
         when(orderRepository.findByReservationId(30L))
+                .thenReturn(Optional.empty())
                 .thenReturn(Optional.empty())
                 .thenReturn(Optional.of(existing));
         when(orderRepository.saveAndFlush(any(TicketOrder.class)))
@@ -184,5 +191,14 @@ class OrderServiceTest {
         TicketOrder order = new TicketOrder(orderNo, userId, tripId, reservationId, 5000, expiresAt, createdAt);
         ReflectionTestUtils.setField(order, "id", reservationId + 100L);
         return order;
+    }
+
+    private static TransactionOperations inlineTransaction() {
+        return new TransactionOperations() {
+            @Override
+            public <T> T execute(TransactionCallback<T> action) {
+                return action.doInTransaction(new SimpleTransactionStatus());
+            }
+        };
     }
 }

@@ -10,9 +10,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class OrderService {
@@ -22,11 +27,24 @@ public class OrderService {
 
     private final UserRepository userRepository;
     private final TicketOrderRepository orderRepository;
+    private final TransactionOperations orderWriteTransaction;
     private final Object[] orderLocks = new Object[ORDER_LOCK_STRIPES];
 
-    public OrderService(UserRepository userRepository, TicketOrderRepository orderRepository) {
+    @Autowired
+    public OrderService(
+            UserRepository userRepository,
+            TicketOrderRepository orderRepository,
+            PlatformTransactionManager transactionManager) {
+        this(userRepository, orderRepository, requiresNewTransaction(transactionManager));
+    }
+
+    OrderService(
+            UserRepository userRepository,
+            TicketOrderRepository orderRepository,
+            TransactionOperations orderWriteTransaction) {
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
+        this.orderWriteTransaction = orderWriteTransaction;
         for (int i = 0; i < orderLocks.length; i++) {
             orderLocks[i] = new Object();
         }
@@ -38,21 +56,25 @@ public class OrderService {
         }
 
         synchronized (orderLock(reservation.getId())) {
-            try {
-                return orderRepository.findByReservationId(reservation.getId())
-                        .orElseGet(() -> orderRepository.saveAndFlush(new TicketOrder(
-                                generateOrderNo(),
-                                reservation.getUserId(),
-                                reservation.getTripId(),
-                                reservation.getId(),
-                                MVP_AMOUNT_CENTS,
-                                reservation.getExpiresAt(),
-                                reservation.getCreatedAt())));
-            } catch (DataIntegrityViolationException ex) {
-                return orderRepository.findByReservationId(reservation.getId())
-                        .orElseThrow(() -> ex);
-            }
+            return orderRepository.findByReservationId(reservation.getId())
+                    .orElseGet(() -> createPendingOrderWithDuplicateRecovery(reservation));
         }
+    }
+
+    public TicketOrder createPendingOrderInCurrentTransaction(Reservation reservation) {
+        if (reservation.getId() == null) {
+            throw new IllegalArgumentException("reservation id is required");
+        }
+
+        return orderRepository.findByReservationId(reservation.getId())
+                .orElseGet(() -> orderRepository.saveAndFlush(new TicketOrder(
+                        generateOrderNo(),
+                        reservation.getUserId(),
+                        reservation.getTripId(),
+                        reservation.getId(),
+                        MVP_AMOUNT_CENTS,
+                        reservation.getExpiresAt(),
+                        reservation.getCreatedAt())));
     }
 
     @Transactional(readOnly = true)
@@ -97,6 +119,21 @@ public class OrderService {
     private Object orderLock(Long reservationId) {
         int index = Math.floorMod(Objects.hashCode(reservationId), orderLocks.length);
         return orderLocks[index];
+    }
+
+    private TicketOrder createPendingOrderWithDuplicateRecovery(Reservation reservation) {
+        try {
+            return orderWriteTransaction.execute(status -> createPendingOrderInCurrentTransaction(reservation));
+        } catch (DataIntegrityViolationException ex) {
+            return orderRepository.findByReservationId(reservation.getId())
+                    .orElseThrow(() -> ex);
+        }
+    }
+
+    private static TransactionOperations requiresNewTransaction(PlatformTransactionManager transactionManager) {
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return transactionTemplate;
     }
 
     private static String generateOrderNo() {
