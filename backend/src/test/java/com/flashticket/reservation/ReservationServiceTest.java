@@ -1,0 +1,201 @@
+package com.flashticket.reservation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.flashticket.auth.AuthenticationFailedException;
+import com.flashticket.auth.Role;
+import com.flashticket.auth.User;
+import com.flashticket.auth.UserRepository;
+import com.flashticket.common.TimeProvider;
+import com.flashticket.reservation.dto.ReserveTicketRequest;
+import com.flashticket.reservation.dto.ReserveTicketResponse;
+import com.flashticket.ticket.Trip;
+import com.flashticket.ticket.TripRepository;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.util.ReflectionTestUtils;
+
+class ReservationServiceTest {
+
+    private static final Instant BASE = Instant.parse("2026-06-07T10:00:00Z");
+
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final TripRepository tripRepository = mock(TripRepository.class);
+    private final ReservationRepository reservationRepository = mock(ReservationRepository.class);
+    private final InventoryGateway inventoryGateway = mock(InventoryGateway.class);
+    private final TimeProvider timeProvider = mock(TimeProvider.class);
+    private final ReservationService reservationService = new ReservationService(
+            userRepository,
+            tripRepository,
+            reservationRepository,
+            inventoryGateway,
+            timeProvider);
+
+    @Test
+    void existingIdempotencyReturnsExistingReservationAndDoesNotReserveStockAgain() {
+        User user = user(10L, true);
+        Trip trip = trip(20L);
+        Reservation existing = reservation(30L, user.getId(), trip.getId(), "key-1", "RESERVED");
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(tripRepository.findById(20L)).thenReturn(Optional.of(trip));
+        when(reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1"))
+                .thenReturn(Optional.of(existing));
+
+        ReserveTicketResponse response = reservationService.reserve(
+                "alice",
+                new ReserveTicketRequest(20L, "key-1"));
+
+        assertThat(response.reservationId()).isEqualTo(30L);
+        assertThat(response.status()).isEqualTo("RESERVED");
+        verify(inventoryGateway, never()).tryReserve(anyLong(), anyInt());
+        verify(reservationRepository, never()).saveAndFlush(any(Reservation.class));
+    }
+
+    @Test
+    void outOfStockThrowsOutOfStockException() {
+        User user = user(10L, true);
+        Trip trip = trip(20L);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(tripRepository.findById(20L)).thenReturn(Optional.of(trip));
+        when(reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1"))
+                .thenReturn(Optional.empty());
+        when(inventoryGateway.tryReserve(20L, 1)).thenReturn(false);
+
+        assertThatThrownBy(() -> reservationService.reserve("alice", new ReserveTicketRequest(20L, "key-1")))
+                .isInstanceOf(OutOfStockException.class)
+                .hasMessage("ticket sold out");
+        verify(reservationRepository, never()).saveAndFlush(any(Reservation.class));
+    }
+
+    @Test
+    void successfulReservationSavesReservedStatusAndUsesFifteenMinuteExpiry() {
+        User user = user(10L, true);
+        Trip trip = trip(20L);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(tripRepository.findById(20L)).thenReturn(Optional.of(trip));
+        when(reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1"))
+                .thenReturn(Optional.empty());
+        when(inventoryGateway.tryReserve(20L, 1)).thenReturn(true);
+        when(timeProvider.now()).thenReturn(BASE);
+        when(reservationRepository.saveAndFlush(any(Reservation.class))).thenAnswer(invocation -> {
+            Reservation saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 30L);
+            return saved;
+        });
+
+        ReserveTicketResponse response = reservationService.reserve(
+                "alice",
+                new ReserveTicketRequest(20L, "key-1"));
+
+        assertThat(response.reservationId()).isEqualTo(30L);
+        assertThat(response.status()).isEqualTo("RESERVED");
+
+        ArgumentCaptor<Reservation> reservationCaptor = ArgumentCaptor.forClass(Reservation.class);
+        verify(reservationRepository).saveAndFlush(reservationCaptor.capture());
+        Reservation saved = reservationCaptor.getValue();
+        assertThat(saved.getUserId()).isEqualTo(10L);
+        assertThat(saved.getTripId()).isEqualTo(20L);
+        assertThat(saved.getIdempotencyKey()).isEqualTo("key-1");
+        assertThat(saved.getStatus()).isEqualTo("RESERVED");
+        assertThat(saved.getCreatedAt()).isEqualTo(BASE);
+        assertThat(saved.getExpiresAt()).isEqualTo(BASE.plus(Duration.ofMinutes(15)));
+    }
+
+    @Test
+    void saveFailureReleasesReservedStockBeforeRethrowing() {
+        User user = user(10L, true);
+        Trip trip = trip(20L);
+        RuntimeException failure = new RuntimeException("database unavailable");
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(tripRepository.findById(20L)).thenReturn(Optional.of(trip));
+        when(reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1"))
+                .thenReturn(Optional.empty());
+        when(inventoryGateway.tryReserve(20L, 1)).thenReturn(true);
+        when(timeProvider.now()).thenReturn(BASE);
+        when(reservationRepository.saveAndFlush(any(Reservation.class))).thenThrow(failure);
+
+        assertThatThrownBy(() -> reservationService.reserve("alice", new ReserveTicketRequest(20L, "key-1")))
+                .isSameAs(failure);
+        verify(inventoryGateway).release(20L, 1);
+    }
+
+    @Test
+    void duplicateIdempotencyRaceReleasesStockAndReturnsExistingReservation() {
+        User user = user(10L, true);
+        Trip trip = trip(20L);
+        Reservation existing = reservation(30L, 10L, 20L, "key-1", "RESERVED");
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(tripRepository.findById(20L)).thenReturn(Optional.of(trip));
+        when(reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existing));
+        when(inventoryGateway.tryReserve(20L, 1)).thenReturn(true);
+        when(timeProvider.now()).thenReturn(BASE);
+        when(reservationRepository.saveAndFlush(any(Reservation.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        ReserveTicketResponse response = reservationService.reserve(
+                "alice",
+                new ReserveTicketRequest(20L, "key-1"));
+
+        assertThat(response.reservationId()).isEqualTo(30L);
+        assertThat(response.status()).isEqualTo("RESERVED");
+        verify(inventoryGateway).release(20L, 1);
+    }
+
+    @Test
+    void missingUserFailsLikeInvalidAuthentication() {
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> reservationService.reserve("alice", new ReserveTicketRequest(20L, "key-1")))
+                .isInstanceOf(AuthenticationFailedException.class)
+                .hasMessage("invalid authentication");
+    }
+
+    private static User user(Long id, boolean enabled) {
+        User user = new User("alice", "hash", Role.USER, enabled, BASE);
+        ReflectionTestUtils.setField(user, "id", id);
+        return user;
+    }
+
+    private static Trip trip(Long id) {
+        Trip trip = new Trip(
+                "G1001",
+                1L,
+                2L,
+                BASE.plus(Duration.ofHours(1)),
+                BASE.plus(Duration.ofHours(3)),
+                "ON_SALE");
+        ReflectionTestUtils.setField(trip, "id", id);
+        return trip;
+    }
+
+    private static Reservation reservation(
+            Long id,
+            Long userId,
+            Long tripId,
+            String idempotencyKey,
+            String status) {
+        Reservation reservation = new Reservation(
+                userId,
+                tripId,
+                idempotencyKey,
+                status,
+                BASE.plus(Duration.ofMinutes(15)),
+                BASE);
+        ReflectionTestUtils.setField(reservation, "id", id);
+        return reservation;
+    }
+}

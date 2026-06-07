@@ -2,6 +2,7 @@ package com.flashticket.common;
 
 import com.flashticket.auth.AuthenticationFailedException;
 import com.flashticket.auth.DuplicateUsernameException;
+import com.flashticket.reservation.OutOfStockException;
 import com.flashticket.ticket.DuplicateTripException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
@@ -44,6 +45,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleDuplicateTrip(DuplicateTripException ex) {
         return ApiResponse.fail(ErrorCode.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(OutOfStockException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiResponse<Void> handleOutOfStock(OutOfStockException ex) {
+        return ApiResponse.fail(ErrorCode.OUT_OF_STOCK, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
