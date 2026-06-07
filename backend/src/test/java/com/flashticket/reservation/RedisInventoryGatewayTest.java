@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flashticket.ticket.TicketInventoryRepository;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -22,7 +23,8 @@ class RedisInventoryGatewayTest {
 
     private final StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
     private final ValueOperations<String, String> valueOperations = mockValueOperations();
-    private final RedisInventoryGateway inventoryGateway = new RedisInventoryGateway(redisTemplate);
+    private final TicketInventoryRepository inventoryRepository = mock(TicketInventoryRepository.class);
+    private final RedisInventoryGateway inventoryGateway = new RedisInventoryGateway(redisTemplate, inventoryRepository);
 
     @Test
     void redisGatewayIsRedisProfileComponent() {
@@ -35,14 +37,17 @@ class RedisInventoryGatewayTest {
     void tryReserveReturnsTrueWhenScriptReturnsOne() {
         when(redisTemplate.execute(anyRedisScript(), eq(List.of("stock:trip:42")), eq("2")))
                 .thenReturn(1L);
+        when(inventoryRepository.decrementAvailableIfEnough(42L, 2)).thenReturn(1);
 
         assertThat(inventoryGateway.tryReserve(42L, 2)).isTrue();
+        verify(inventoryRepository).decrementAvailableIfEnough(42L, 2);
     }
 
     @Test
     void tryReserveUsesAtomicLuaScriptWithLongResultType() {
         when(redisTemplate.execute(anyRedisScript(), eq(List.of("stock:trip:42")), eq("2")))
                 .thenReturn(1L);
+        when(inventoryRepository.decrementAvailableIfEnough(42L, 2)).thenReturn(1);
         ArgumentCaptor<RedisScript<Long>> scriptCaptor = redisScriptCaptor();
 
         inventoryGateway.tryReserve(42L, 2);
@@ -76,6 +81,7 @@ class RedisInventoryGatewayTest {
                 .thenReturn(0L);
 
         assertThat(inventoryGateway.tryReserve(42L, 2)).isFalse();
+        verifyNoInteractions(inventoryRepository);
     }
 
     @Test
@@ -84,6 +90,34 @@ class RedisInventoryGatewayTest {
                 .thenReturn(null);
 
         assertThat(inventoryGateway.tryReserve(42L, 2)).isFalse();
+        verifyNoInteractions(inventoryRepository);
+    }
+
+    @Test
+    void tryReserveReleasesRedisStockWhenDatabaseCannotMirrorReserve() {
+        when(redisTemplate.execute(anyRedisScript(), eq(List.of("stock:trip:42")), eq("2")))
+                .thenReturn(1L);
+        when(inventoryRepository.decrementAvailableIfEnough(42L, 2)).thenReturn(0);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        assertThat(inventoryGateway.tryReserve(42L, 2)).isFalse();
+
+        verify(valueOperations).increment("stock:trip:42", 2);
+    }
+
+    @Test
+    void tryReserveReleasesRedisStockWhenDatabaseMirrorThrows() {
+        when(redisTemplate.execute(anyRedisScript(), eq(List.of("stock:trip:42")), eq("2")))
+                .thenReturn(1L);
+        when(inventoryRepository.decrementAvailableIfEnough(42L, 2))
+                .thenThrow(new IllegalStateException("database unavailable"));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        assertThatThrownBy(() -> inventoryGateway.tryReserve(42L, 2))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("database unavailable");
+
+        verify(valueOperations).increment("stock:trip:42", 2);
     }
 
     @Test
@@ -91,7 +125,7 @@ class RedisInventoryGatewayTest {
         assertThatThrownBy(() -> inventoryGateway.tryReserve(42L, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("quantity must be positive");
-        verifyNoInteractions(redisTemplate);
+        verifyNoInteractions(redisTemplate, inventoryRepository);
     }
 
     @Test
@@ -99,7 +133,7 @@ class RedisInventoryGatewayTest {
         assertThatThrownBy(() -> inventoryGateway.tryReserve(42L, -1))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("quantity must be positive");
-        verifyNoInteractions(redisTemplate);
+        verifyNoInteractions(redisTemplate, inventoryRepository);
     }
 
     @Test
@@ -109,6 +143,7 @@ class RedisInventoryGatewayTest {
         inventoryGateway.release(42L, 3);
 
         verify(valueOperations).increment("stock:trip:42", 3);
+        verify(inventoryRepository).incrementAvailable(42L, 3);
     }
 
     @Test
@@ -116,7 +151,7 @@ class RedisInventoryGatewayTest {
         assertThatThrownBy(() -> inventoryGateway.release(42L, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("quantity must be positive");
-        verifyNoInteractions(redisTemplate);
+        verifyNoInteractions(redisTemplate, inventoryRepository);
     }
 
     @Test
@@ -124,7 +159,7 @@ class RedisInventoryGatewayTest {
         assertThatThrownBy(() -> inventoryGateway.release(42L, -1))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("quantity must be positive");
-        verifyNoInteractions(redisTemplate);
+        verifyNoInteractions(redisTemplate, inventoryRepository);
     }
 
     @Test
