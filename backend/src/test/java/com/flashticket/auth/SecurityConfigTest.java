@@ -19,9 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @SpringBootTest(properties = {
         "flashticket.jwt.secret=security-test-secret-32-chars-minimum",
         "flashticket.jwt.ttl=PT1H",
-        "management.endpoints.web.exposure.include=health,info,metrics",
-        "management.health.rabbit.enabled=false",
-        "management.health.redis.enabled=false"
+        "management.endpoints.web.exposure.include=health,info,metrics"
 })
 @AutoConfigureMockMvc
 class SecurityConfigTest {
