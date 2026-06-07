@@ -163,6 +163,24 @@ class OrderServiceTest {
         assertThat(tripId).isEmpty();
     }
 
+    @Test
+    void restoreCanceledOrderForReleaseRetryReturnsTrueOnlyWhenConditionalUpdateSucceeds() {
+        when(orderRepository.restoreCanceledExpiredOrderForReleaseRetry(130L, BASE)).thenReturn(1);
+
+        boolean restored = orderService.restoreCanceledOrderForReleaseRetry(130L, BASE);
+
+        assertThat(restored).isTrue();
+    }
+
+    @Test
+    void restoreCanceledOrderForReleaseRetryReturnsFalseWhenConditionalUpdateLosesRace() {
+        when(orderRepository.restoreCanceledExpiredOrderForReleaseRetry(130L, BASE)).thenReturn(0);
+
+        boolean restored = orderService.restoreCanceledOrderForReleaseRetry(130L, BASE);
+
+        assertThat(restored).isFalse();
+    }
+
     private static User user(Long id, boolean enabled) {
         User user = new User("alice", "hash", Role.USER, enabled, BASE);
         ReflectionTestUtils.setField(user, "id", id);

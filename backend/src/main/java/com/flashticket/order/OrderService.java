@@ -101,6 +101,11 @@ public class OrderService {
                 .map(TicketOrder::getTripId);
     }
 
+    @Transactional
+    public boolean restoreCanceledOrderForReleaseRetry(Long orderId, Instant now) {
+        return orderRepository.restoreCanceledExpiredOrderForReleaseRetry(orderId, now) == 1;
+    }
+
     public OrderResponse toResponse(TicketOrder order) {
         return new OrderResponse(
                 order.getOrderNo(),

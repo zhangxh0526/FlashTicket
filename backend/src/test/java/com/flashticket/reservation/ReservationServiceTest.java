@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -109,6 +110,32 @@ class ReservationServiceTest {
                 .isInstanceOf(OutOfStockException.class)
                 .hasMessage("ticket sold out");
         verify(reservationRepository, never()).saveAndFlush(any(Reservation.class));
+    }
+
+    @Test
+    void outOfStockRetriesExistingIdempotentReservationBeforeThrowing() {
+        User user = user(10L, true);
+        Trip trip = trip(20L);
+        Reservation existing = reservation(30L, user.getId(), trip.getId(), "key-1", "RESERVED");
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(tripRepository.findById(20L)).thenReturn(Optional.of(trip));
+        when(reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existing));
+        when(inventoryGateway.tryReserve(20L, 1)).thenReturn(false);
+
+        ReserveTicketResponse response = reservationService.reserve(
+                "alice",
+                new ReserveTicketRequest(20L, "key-1"));
+
+        assertThat(response.reservationId()).isEqualTo(30L);
+        assertThat(response.orderNo()).isEqualTo("O-30");
+        assertThat(response.status()).isEqualTo("RESERVED");
+        verify(reservationRepository, times(3))
+                .findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1");
+        verify(reservationRepository, never()).saveAndFlush(any(Reservation.class));
+        verify(inventoryGateway, never()).release(20L, 1);
     }
 
     @Test

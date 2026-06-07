@@ -54,4 +54,14 @@ public interface TicketOrderRepository extends JpaRepository<TicketOrder, Long> 
               and ticketOrder.expiresAt < :now
             """)
     int cancelExpiredPendingOrder(@Param("orderId") Long orderId, @Param("now") Instant now);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update TicketOrder ticketOrder
+            set ticketOrder.status = com.flashticket.order.OrderStatus.PENDING_PAYMENT
+            where ticketOrder.id = :orderId
+              and ticketOrder.status = com.flashticket.order.OrderStatus.CANCELED
+              and ticketOrder.expiresAt < :now
+            """)
+    int restoreCanceledExpiredOrderForReleaseRetry(@Param("orderId") Long orderId, @Param("now") Instant now);
 }

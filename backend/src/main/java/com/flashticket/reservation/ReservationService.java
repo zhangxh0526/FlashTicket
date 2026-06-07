@@ -13,6 +13,8 @@ import com.flashticket.ticket.TripRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.locks.LockSupport;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,8 @@ public class ReservationService {
 
     private static final int RESERVATION_QUANTITY = 1;
     private static final Duration RESERVATION_TTL = Duration.ofMinutes(15);
+    private static final int EXISTING_RESERVATION_RETRY_ATTEMPTS = 3;
+    private static final Duration EXISTING_RESERVATION_RETRY_PAUSE = Duration.ofMillis(5);
     private static final int IDEMPOTENCY_LOCK_STRIPES = 64;
     private static final String RESERVED = "RESERVED";
 
@@ -98,7 +102,9 @@ public class ReservationService {
 
     private ReserveTicketResponse createReservation(User user, Trip trip, String idempotencyKey) {
         if (!inventoryGateway.tryReserve(trip.getId(), RESERVATION_QUANTITY)) {
-            throw new OutOfStockException("ticket sold out");
+            return findExistingReservationWithRetry(user.getId(), trip.getId(), idempotencyKey)
+                    .map(this::toResponse)
+                    .orElseThrow(() -> new OutOfStockException("ticket sold out"));
         }
 
         try {
@@ -116,6 +122,25 @@ public class ReservationService {
             inventoryGateway.release(trip.getId(), RESERVATION_QUANTITY);
             throw ex;
         }
+    }
+
+    private Optional<Reservation> findExistingReservationWithRetry(
+            Long userId,
+            Long tripId,
+            String idempotencyKey) {
+        for (int attempt = 0; attempt < EXISTING_RESERVATION_RETRY_ATTEMPTS; attempt++) {
+            Optional<Reservation> existing = reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(
+                    userId,
+                    tripId,
+                    idempotencyKey);
+            if (existing.isPresent()) {
+                return existing;
+            }
+            if (attempt + 1 < EXISTING_RESERVATION_RETRY_ATTEMPTS) {
+                LockSupport.parkNanos(EXISTING_RESERVATION_RETRY_PAUSE.toNanos());
+            }
+        }
+        return Optional.empty();
     }
 
     private ReserveTicketResponse createReservationInCurrentTransaction(
