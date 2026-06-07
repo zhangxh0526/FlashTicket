@@ -21,7 +21,6 @@ rectangle "FlashTicket 高并发票务预约系统" {
   usecase "查看订单" as UCViewOrder
   usecase "模拟支付" as UCPay
   usecase "维护票务资源" as UCAdminTrip
-  usecase "查看健康状态/\n压测观察" as UCObserve
 }
 
 Guest --> UCRegister
@@ -35,14 +34,21 @@ RegisteredUser --> UCViewOrder
 RegisteredUser --> UCPay
 
 Admin --> UCAdminTrip
-Admin --> UCObserve
 
-UCReserve ..> UCLogin : <<include>>\n已认证
 UCReserve ..> UCQuery : <<include>>\n选择目标车次
 UCReserve ..> UCLockStock : <<include>>\nRedis Lua 或 DB 原子扣减
 UCReserve ..> UCCreateOrder : <<include>>\n库存锁定后创建订单
 UCPay ..> UCViewOrder : <<include>>\n确认待支付订单
-UCAdminTrip ..> UCLogin : <<include>>\nRBAC 管理员权限
+
+note right of UCReserve
+前置条件：
+注册用户已登录，JWT 有效。
+end note
+
+note right of UCAdminTrip
+安全约束：
+仅 ADMIN 角色可访问后台维护接口。
+end note
 
 note bottom of UCReserve
 关键用户流程：
