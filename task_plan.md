@@ -16,13 +16,13 @@
 | Phase | Status | Output |
 | --- | --- | --- |
 | 1. 读取题目与课程要求 | complete | `findings.md` 中的题目转写与要求摘要 |
-| 2. 系统选型与范围收敛 | in_progress | 2-3 个候选系统方案、推荐方案 |
-| 3. 设计文档确认 | in_progress | `docs/superpowers/specs/2026-06-06-flashticket-design.md` |
-| 4. 实现计划拆分 | pending | 每日任务、模块边界、测试与部署路径 |
-| 5. 系统开发 | pending | 可运行前后端、数据库、缓存/队列/限流等关键能力 |
-| 6. 验证与压测 | pending | 单元/接口测试、并发压测、安全检查记录 |
-| 7. 报告素材整理 | pending | 报告大纲、图表清单、文字初稿素材 |
-| 8. GitHub 与交付收尾 | pending | 仓库、README、部署说明、演示截图 |
+| 2. 系统选型与范围收敛 | complete | 2-3 个候选系统方案、推荐方案 |
+| 3. 设计文档确认 | complete | `docs/superpowers/specs/2026-06-06-flashticket-design.md` |
+| 4. 实现计划拆分 | complete | `docs/superpowers/plans/2026-06-07-flashticket-implementation.md` |
+| 5. 系统开发 | complete | 可运行前后端、数据库、Redis 库存网关、订单超时释放、部署资产 |
+| 6. 验证与压测 | complete | 后端 114 个测试通过、前端构建通过、健康检查和端到端 smoke flow 通过；Docker/k6 本机未安装 |
+| 7. 报告素材整理 | complete | PlantUML 图表、报告大纲、演示截图 |
+| 8. GitHub 与交付收尾 | in_progress | README、部署说明、截图已准备；尚未推送远程 GitHub |
 
 ## Working Decisions
 
@@ -36,3 +36,6 @@
 | Error | Attempt | Resolution |
 | --- | --- | --- |
 | 当前目录不是 git 仓库 | `git status --short` | 后续选题确认后初始化仓库或创建 GitHub 仓库 |
+| PowerShell 不接受 `&&` 串联 | 提交 Task 10 跟踪文档时使用单行串联命令 | 拆成独立 `git add` 和 `git commit` 命令 |
+| 本地健康检查返回 503 | `/actuator/health` 在无 Redis/RabbitMQ 环境下返回 DOWN | 默认关闭 Rabbit/Redis health，`redis` profile 单独启用 Redis health，并补回归测试 |
+| Python Playwright 未安装 | `python -c "import playwright"` | 改用 `@playwright/cli` 的 npx CLI 进行页面快照和截图 |

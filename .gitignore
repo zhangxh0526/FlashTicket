@@ -1,4 +1,7 @@
 .superpowers/
+.worktrees/
+.playwright-cli/
+output/
 .env
 .env.*
 target/

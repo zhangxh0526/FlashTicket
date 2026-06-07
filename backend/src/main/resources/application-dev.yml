@@ -1,0 +1,4 @@
+flashticket:
+  jwt:
+    secret: local-development-jwt-secret-32-chars-minimum
+    ttl: PT2H

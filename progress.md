@@ -12,3 +12,50 @@
 - 用户确认系统设计通过。
 - 写入正式设计规格文档：`docs/superpowers/specs/2026-06-06-flashticket-design.md`。
 - 添加 `.gitignore`，避免后续公开仓库时提交题目图片中的个人联系电话和常见构建产物。
+- 用户要求继续，进入实现计划阶段。
+- 创建实现分支：`feature/flashticket-system`。
+- 写入实现计划：`docs/superpowers/plans/2026-06-07-flashticket-implementation.md`。
+- 完成实现计划自检，修正测试依赖和订单 getter/Repository 方法说明。
+- 用户选择使用项目内 `.worktrees/` 作为隔离工作区目录。
+- 创建隔离工作区：`.worktrees/flashticket-implementation`，分支 `feature/flashticket-implementation`。
+- Task 1 Backend Scaffold 完成：生成 Spring Boot 后端脚手架并通过 baseline test。
+- Task 1 规格审查通过。
+- Task 1 质量审查发现 `backend/mvnw` 可执行位问题，已修复为 `100755`。
+- Task 1 质量复查通过，最新实现提交为 `1305b3a`。
+- Task 2 Backend Common Layer 完成：添加 `ApiResponse`、`ErrorCode`、`TimeProvider`、`GlobalExceptionHandler` 和 `CommonLayerTest`。
+- Task 2 规格审查通过。
+- Task 2 质量审查通过；仅记录测试层面 Minor，不阻断后续开发。
+- Task 3 初次规格审查发现 schema 字段长度/default 不完全匹配，已通过后续提交修复。
+- Task 3 质量审查发现订单唯一约束和 `TicketOrder.markPaid` 领域不变量问题；计划已修正为由后续 `OrderService` 约束活跃待支付订单，schema 保留历史订单。
+- Task 3 按质量审查修复订单 schema、`TicketOrder.markPaid`、状态字段长度和订单领域测试。
+- Task 3 最终规格复审通过，质量复审通过；后端测试 16 个通过。
+- Task 4 Authentication and RBAC 完成：注册/登录、BCrypt、JWT、RBAC、AuthController、AuthService、SecurityConfig 和安全测试。
+- Task 4 质量审查发现默认 JWT 密钥、actuator 暴露、重复注册竞态和登录状态码问题，已通过后续提交修复。
+- Task 4 最终规格复审通过，质量复审通过；后端测试 40 个通过。
+- Task 5 初次规格审查通过。
+- Task 5 质量审查发现票数校验、重复车次冲突语义和列表 N+1 查询问题；决定按更严格质量口径修复。
+- Task 5 按质量审查完成返修：票数 `@NotNull @Min(1)`、重复车次 409、列表批量查询。
+- Task 5 最终规格复审通过，质量复审通过；后端测试 52 个通过。
+- Task 6 初次规格审查通过。
+- Task 6 质量审查发现默认内存库存未同步数据库库存，以及同一幂等键并发可能错误返回售罄；计划修正为默认使用数据库原子库存网关，内存网关保留为测试工具。
+- Task 6 按质量审查完成返修：默认数据库原子库存网关、同幂等键本地锁、持久库存测试和 OUT_OF_STOCK handler 测试。
+- Task 6 最终规格复审通过，质量复审通过；后端测试 64 个通过。
+- Task 7 Redis Inventory Gateway 完成：`redis` profile 下使用 Lua 原子扣减库存，默认 profile 不连接 Redis。
+- Task 7 质量审查发现 mocked Redis 测试未验证 Lua 脚本内容，已补充脚本内容和非法数量测试。
+- Task 7 最终规格复审通过，质量复审通过；后端测试 76 个通过。
+- Task 8 Order Payment and Expiry 完成：预约生成订单、订单列表/详情、模拟支付、过期取消释放库存。
+- Task 8 审查发现重复订单/重复支付/重复释放、支付与过期竞争、事务边界和释放重试问题，已通过多轮提交修复。
+- Task 8 最终规格复审通过，质量复审通过；后端测试 111 个通过。
+- Task 9 Frontend Scaffold and Pages 完成：Vue/Vite 前端、登录/注册、票务预约、订单支付、后台创建车次。
+- Task 9 质量审查发现 CORS/dev proxy、前端幂等键和 401/403 会话清理问题，已返修。
+- Task 9 最终规格复审通过，质量复审通过；前端构建通过。
+- Task 10 Deployment, Pressure Test, and README 完成：新增 Docker Compose、Nginx、后端/前端 Dockerfile、k6 压测脚本和 README。
+- Task 10 初次质量审查发现 Redis profile 部署时库存未初始化、k6 可能全 409 仍通过、Postgres 密码硬编码等问题，已返修。
+- Task 10 最终规格复审通过：后端测试 114 个通过，前端构建通过；Docker 本地不可用，按环境限制记录。
+- Task 10 最终质量复审通过，无 Critical/Important 问题；Minor 记录为 Redis profile 下启动后新增车次库存需后续自动同步或重启初始化。
+- Task 11 Diagrams and Report Materials 完成：新增用例图、领域类图、组件图、部署图和中文报告大纲，覆盖课程 11 项要求。
+- Task 11 质量审查发现部署网络命名、健康/压测用例归类、限流表述不准确等 Important 问题，已返修并通过质量复审。
+- 最终本地验证发现默认 `/actuator/health` 在无 Redis/RabbitMQ 环境返回 503；按 TDD 修复默认 health 配置，`redis` profile 保留 Redis health，后端测试 114 个通过。
+- 最终前端构建通过；本地 API smoke flow 通过：注册、登录、查询 G1001、预约、支付、订单列表。
+- Playwright CLI 前端验证通过：注册后进入 `/trips`，预约后进入 `/orders`，订单支付后状态变为 `PAID`；截图保存在 `docs/report/screenshots/frontend-login.png`、`frontend-trips.png`、`frontend-orders.png`、`frontend-orders-paid.png`。
+- Docker、k6、PlantUML CLI 本机未安装；Docker Compose、k6 脚本和 PlantUML 源文件已通过文件审查和子代理审查。

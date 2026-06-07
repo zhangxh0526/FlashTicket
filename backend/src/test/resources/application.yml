@@ -1,0 +1,10 @@
+flashticket:
+  jwt:
+    secret: test-runtime-jwt-secret-32-chars-minimum
+    ttl: PT2H
+management:
+  health:
+    rabbit:
+      enabled: false
+    redis:
+      enabled: false
