@@ -12,5 +12,5 @@ public record TripCreateRequest(
         @NotBlank @Size(max = 16) String toStationCode,
         @NotNull Instant departAt,
         @NotNull Instant arriveAt,
-        @Min(0) int totalQuantity) {
+        @NotNull @Min(1) Integer totalQuantity) {
 }

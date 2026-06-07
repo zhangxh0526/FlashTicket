@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.flashticket.auth.AuthenticationFailedException;
 import com.flashticket.auth.DuplicateUsernameException;
+import com.flashticket.ticket.DuplicateTripException;
 import jakarta.validation.ConstraintViolationException;
 import java.lang.reflect.Method;
 import java.time.Instant;
@@ -119,6 +120,14 @@ class CommonLayerTest {
                 new DuplicateUsernameException("username already exists"));
         assertEquals("CONFLICT", duplicateResponse.code());
         assertEquals("username already exists", duplicateResponse.message());
+
+        Method duplicateTrip = GlobalExceptionHandler.class.getMethod(
+                "handleDuplicateTrip", DuplicateTripException.class);
+        assertHandler(duplicateTrip, DuplicateTripException.class, HttpStatus.CONFLICT);
+        ApiResponse<Void> duplicateTripResponse = handler.handleDuplicateTrip(
+                new DuplicateTripException("tripNo already exists"));
+        assertEquals("CONFLICT", duplicateTripResponse.code());
+        assertEquals("tripNo already exists", duplicateTripResponse.message());
     }
 
     private static void assertHandler(Method method, Class<?> handledType) {

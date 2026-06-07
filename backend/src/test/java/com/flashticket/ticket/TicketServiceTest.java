@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class TicketServiceTest {
@@ -87,9 +88,25 @@ class TicketServiceTest {
                 "ON_SALE")));
 
         assertThatThrownBy(() -> ticketService.createTrip(request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(DuplicateTripException.class)
                 .hasMessage("tripNo already exists");
         verify(tripRepository, never()).save(any());
+        verify(inventoryRepository, never()).save(any());
+    }
+
+    @Test
+    void createTripConvertsSaveRaceToDuplicateTrip() {
+        TripCreateRequest request = createRequest();
+        Station fromStation = station(1L, "SHA", "Shanghai Hongqiao");
+        Station toStation = station(2L, "NJB", "Nanjing South");
+        when(stationRepository.findByCode("SHA")).thenReturn(Optional.of(fromStation));
+        when(stationRepository.findByCode("NJB")).thenReturn(Optional.of(toStation));
+        when(tripRepository.findByTripNo("G1001")).thenReturn(Optional.empty());
+        when(tripRepository.save(any(Trip.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        assertThatThrownBy(() -> ticketService.createTrip(request))
+                .isInstanceOf(DuplicateTripException.class)
+                .hasMessage("tripNo already exists");
         verify(inventoryRepository, never()).save(any());
     }
 
@@ -143,9 +160,8 @@ class TicketServiceTest {
         Station toStation = station(2L, "NJB", "Nanjing South");
         Trip trip = trip(30L, "G1002", 1L, 2L, DEPART_AT, ARRIVE_AT, "ON_SALE");
         when(tripRepository.findBySaleStatusOrderByDepartAtAsc("ON_SALE")).thenReturn(List.of(trip));
-        when(stationRepository.findById(1L)).thenReturn(Optional.of(fromStation));
-        when(stationRepository.findById(2L)).thenReturn(Optional.of(toStation));
-        when(inventoryRepository.findByTripId(30L)).thenReturn(Optional.of(new TicketInventory(30L, 120, 57)));
+        when(stationRepository.findAllById(any())).thenReturn(List.of(fromStation, toStation));
+        when(inventoryRepository.findAllByTripIdIn(any())).thenReturn(List.of(new TicketInventory(30L, 120, 57)));
 
         List<TripResponse> trips = ticketService.listOnSaleTrips();
 
@@ -158,6 +174,8 @@ class TicketServiceTest {
                 ARRIVE_AT,
                 57,
                 "ON_SALE"));
+        verify(stationRepository, never()).findById(any());
+        verify(inventoryRepository, never()).findByTripId(any());
     }
 
     @Test
@@ -166,14 +184,15 @@ class TicketServiceTest {
         Station toStation = station(2L, "NJB", "Nanjing South");
         Trip trip = trip(30L, "G1002", 1L, 2L, DEPART_AT, ARRIVE_AT, "ON_SALE");
         when(tripRepository.findBySaleStatusOrderByDepartAtAsc("ON_SALE")).thenReturn(List.of(trip));
-        when(stationRepository.findById(1L)).thenReturn(Optional.of(fromStation));
-        when(stationRepository.findById(2L)).thenReturn(Optional.of(toStation));
-        when(inventoryRepository.findByTripId(30L)).thenReturn(Optional.empty());
+        when(stationRepository.findAllById(any())).thenReturn(List.of(fromStation, toStation));
+        when(inventoryRepository.findAllByTripIdIn(any())).thenReturn(List.of());
 
         List<TripResponse> trips = ticketService.listOnSaleTrips();
 
         assertThat(trips).hasSize(1);
         assertThat(trips.getFirst().availableQuantity()).isZero();
+        verify(stationRepository, never()).findById(any());
+        verify(inventoryRepository, never()).findByTripId(any());
     }
 
     private static TripCreateRequest createRequest() {

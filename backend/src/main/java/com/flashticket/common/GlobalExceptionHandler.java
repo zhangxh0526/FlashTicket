@@ -2,6 +2,7 @@ package com.flashticket.common;
 
 import com.flashticket.auth.AuthenticationFailedException;
 import com.flashticket.auth.DuplicateUsernameException;
+import com.flashticket.ticket.DuplicateTripException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -36,6 +37,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateUsernameException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleDuplicateUsername(DuplicateUsernameException ex) {
+        return ApiResponse.fail(ErrorCode.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateTripException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiResponse<Void> handleDuplicateTrip(DuplicateTripException ex) {
         return ApiResponse.fail(ErrorCode.CONFLICT, ex.getMessage());
     }
 
