@@ -30,7 +30,7 @@ public class Reservation {
     @Column(name = "idempotency_key", nullable = false, length = 96)
     private String idempotencyKey;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 32)
     private String status;
 
     @Column(name = "expires_at", nullable = false)

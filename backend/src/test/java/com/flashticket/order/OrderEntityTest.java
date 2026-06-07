@@ -1,20 +1,115 @@
 package com.flashticket.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class OrderEntityTest {
 
+    private static final Instant BASE = Instant.parse("2026-06-07T10:00:00Z");
+
+    @Test
+    void constructorSetsPendingPaymentStatus() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    void markPaidSetsPaidStatusAndPaidAt() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+        Instant paidAt = BASE.plusSeconds(30);
+
+        order.markPaid(paidAt);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(order.getPaidAt()).isEqualTo(paidAt);
+    }
+
+    @Test
+    void markPaidRejectsNullPaidAt() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+
+        assertThatThrownBy(() -> order.markPaid(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("paidAt is required");
+    }
+
+    @Test
+    void canceledOrderCannotBePaid() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+        order.cancelIfExpired(BASE.plusSeconds(61));
+
+        assertThatThrownBy(() -> order.markPaid(BASE.plusSeconds(30)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("canceled order cannot be paid");
+    }
+
+    @Test
+    void alreadyPaidOrderDoesNotOverwritePaidAt() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+        Instant firstPaidAt = BASE.plusSeconds(30);
+
+        order.markPaid(firstPaidAt);
+        order.markPaid(BASE.plusSeconds(40));
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(order.getPaidAt()).isEqualTo(firstPaidAt);
+    }
+
+    @Test
+    void expiredOrderCannotBePaid() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+
+        assertThatThrownBy(() -> order.markPaid(BASE.plusSeconds(61)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("expired order cannot be paid");
+    }
+
+    @Test
+    void cancelIfExpiredDoesNotCancelNonExpiredPendingOrder() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+
+        boolean changed = order.cancelIfExpired(BASE.plusSeconds(59));
+
+        assertThat(changed).isFalse();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    void cancelIfExpiredDoesNotCancelPaidOrderAfterExpiry() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+        order.markPaid(BASE.plusSeconds(30));
+
+        boolean changed = order.cancelIfExpired(BASE.plusSeconds(61));
+
+        assertThat(changed).isFalse();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    }
+
+    @Test
+    void cancelIfExpiredDoesNotCancelAtExactExpiryBoundary() {
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
+
+        boolean changed = order.cancelIfExpired(BASE.plusSeconds(60));
+
+        assertThat(changed).isFalse();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
     @Test
     void cancelIfExpiredChangesPendingOrderToCanceled() {
-        Instant base = Instant.parse("2026-06-07T10:00:00Z");
-        TicketOrder order = new TicketOrder("O1", 1L, 2L, 3L, 5000, base.plusSeconds(60), base);
+        TicketOrder order = newOrder(BASE.plusSeconds(60));
 
-        boolean changed = order.cancelIfExpired(base.plusSeconds(61));
+        boolean changed = order.cancelIfExpired(BASE.plusSeconds(61));
 
         assertThat(changed).isTrue();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    }
+
+    private static TicketOrder newOrder(Instant expiresAt) {
+        return new TicketOrder("O1", 1L, 2L, 3L, 5000, expiresAt, BASE);
     }
 }

@@ -63,7 +63,6 @@ CREATE TABLE ticket_order (
     paid_at TIMESTAMP,
     created_at TIMESTAMP NOT NULL,
     CONSTRAINT uk_ticket_order_order_no UNIQUE (order_no),
-    CONSTRAINT uk_ticket_order_user_trip_status UNIQUE (user_id, trip_id, status),
     CONSTRAINT fk_ticket_order_user FOREIGN KEY (user_id) REFERENCES app_user (id),
     CONSTRAINT fk_ticket_order_trip FOREIGN KEY (trip_id) REFERENCES trip (id),
     CONSTRAINT fk_ticket_order_reservation FOREIGN KEY (reservation_id) REFERENCES reservation (id)

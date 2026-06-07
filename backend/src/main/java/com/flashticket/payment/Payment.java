@@ -22,7 +22,7 @@ public class Payment {
     @Column(name = "order_id", nullable = false)
     private Long orderId;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 32)
     private String status;
 
     @Column(name = "amount_cents", nullable = false)

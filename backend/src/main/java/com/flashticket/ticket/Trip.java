@@ -31,7 +31,7 @@ public class Trip {
     @Column(name = "arrive_at", nullable = false)
     private Instant arriveAt;
 
-    @Column(name = "sale_status", nullable = false)
+    @Column(name = "sale_status", nullable = false, length = 32)
     private String saleStatus;
 
     protected Trip() {

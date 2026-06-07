@@ -8,16 +8,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 
 @Entity
-@Table(
-        name = "ticket_order",
-        uniqueConstraints = {
-                @UniqueConstraint(name = "uk_ticket_order_order_no", columnNames = "order_no"),
-                @UniqueConstraint(name = "uk_ticket_order_user_trip_status", columnNames = {"user_id", "trip_id", "status"})
-        })
+@Table(name = "ticket_order")
 public class TicketOrder {
 
     @Id
@@ -37,7 +31,7 @@ public class TicketOrder {
     private Long reservationId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 32)
     private OrderStatus status;
 
     @Column(name = "amount_cents", nullable = false)
@@ -74,8 +68,17 @@ public class TicketOrder {
     }
 
     public void markPaid(Instant paidAt) {
+        if (paidAt == null) {
+            throw new IllegalArgumentException("paidAt is required");
+        }
         if (status == OrderStatus.CANCELED) {
             throw new IllegalStateException("canceled order cannot be paid");
+        }
+        if (status == OrderStatus.PAID) {
+            return;
+        }
+        if (paidAt.isAfter(expiresAt)) {
+            throw new IllegalStateException("expired order cannot be paid");
         }
         this.status = OrderStatus.PAID;
         this.paidAt = paidAt;
