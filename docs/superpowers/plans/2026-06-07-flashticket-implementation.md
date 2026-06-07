@@ -716,7 +716,7 @@ rtk git commit -m "feat: add authentication and role security"
 - Create DTO files under `ticket\dto`.
 - Test: `backend\src\test\java\com\flashticket\ticket\TicketServiceTest.java`
 
-- [ ] **Step 1: Define TripResponse**
+- [x] **Step 1: Define TripResponse**
 
 ```java
 package com.flashticket.ticket.dto;
@@ -736,7 +736,7 @@ public record TripResponse(
 }
 ```
 
-- [ ] **Step 2: Implement public query endpoint**
+- [x] **Step 2: Implement public query endpoint**
 
 ```java
 package com.flashticket.ticket;
@@ -764,7 +764,7 @@ public class TicketController {
 }
 ```
 
-- [ ] **Step 3: Write service test for query result**
+- [x] **Step 3: Write service test for query result**
 
 ```java
 package com.flashticket.ticket;
@@ -804,7 +804,7 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 }
 ```
 
-- [ ] **Step 4: Run ticket tests**
+- [x] **Step 4: Run ticket tests**
 
 ```powershell
 rtk .\mvnw.cmd -Dtest=TicketServiceTest test
@@ -812,7 +812,7 @@ rtk .\mvnw.cmd -Dtest=TicketServiceTest test
 
 Expected: test passes with mocked repositories returning an empty on-sale trip list.
 
-- [ ] **Step 5: Commit ticket catalog**
+- [x] **Step 5: Commit ticket catalog**
 
 ```powershell
 rtk git add backend/src/main/java/com/flashticket/ticket backend/src/test/java/com/flashticket/ticket
