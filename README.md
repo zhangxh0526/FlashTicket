@@ -56,7 +56,7 @@ The compose stack starts:
 
 ## Pressure Test
 
-Install k6, start the Docker stack, register or log in a user, then run the reservation test from the repository root. `TOKEN` must be a JWT for a normal user.
+Install k6, start the Docker stack, register or log in a user, then run the reservation test from the repository root. On Windows, k6 can be installed with `winget install --id GrafanaLabs.k6 --exact`. `TOKEN` must be a JWT for a normal user.
 
 ```powershell
 $env:BASE_URL = "http://localhost:8088"
@@ -65,6 +65,8 @@ k6 run tests/k6/reserve-ticket.js
 ```
 
 The script posts to `/api/reservations` using `tripId` 1 and unique idempotency keys with 100 VUs for 30 seconds. Status codes `200`, `409`, and `429` are treated as expected under contention, but the run fails if no 2xx reservation succeeds. Override the trip with `$env:TRIP_ID = "2"` if needed.
+
+The latest local verification notes are in `docs/report/verification-2026-06-07.md`, including Docker health, smoke flow, k6 output, and no-oversell database/Redis evidence.
 
 ## Demo Flow
 
