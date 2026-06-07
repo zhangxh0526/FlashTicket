@@ -832,7 +832,7 @@ rtk git commit -m "feat: add ticket catalog endpoints"
 - Create DTO files under `reservation\dto`.
 - Test: `backend\src\test\java\com\flashticket\reservation\ReservationServiceTest.java`
 
-- [ ] **Step 1: Define inventory gateway**
+- [x] **Step 1: Define inventory gateway**
 
 ```java
 package com.flashticket.reservation;
@@ -844,7 +844,7 @@ public interface InventoryGateway {
 }
 ```
 
-- [ ] **Step 2: Implement in-memory gateway for tests**
+- [x] **Step 2: Implement in-memory gateway for tests**
 
 ```java
 package com.flashticket.reservation;
@@ -892,7 +892,7 @@ public class InMemoryInventoryGateway implements InventoryGateway {
 
 The default non-Redis runtime uses `DatabaseInventoryGateway`, which performs an atomic conditional update against `ticket_inventory`. `InMemoryInventoryGateway` remains a focused test utility for concurrent no-oversell behavior.
 
-- [ ] **Step 3: Write no-oversell concurrent test**
+- [x] **Step 3: Write no-oversell concurrent test**
 
 ```java
 package com.flashticket.reservation;
@@ -933,7 +933,7 @@ class ReservationServiceTest {
 }
 ```
 
-- [ ] **Step 4: Implement ReserveTicketRequest and response**
+- [x] **Step 4: Implement ReserveTicketRequest and response**
 
 ```java
 package com.flashticket.reservation.dto;
@@ -952,7 +952,7 @@ public record ReserveTicketResponse(String orderNo, String status) {
 }
 ```
 
-- [ ] **Step 5: Run reservation tests**
+- [x] **Step 5: Run reservation tests**
 
 ```powershell
 rtk .\mvnw.cmd -Dtest=ReservationServiceTest test
@@ -960,7 +960,7 @@ rtk .\mvnw.cmd -Dtest=ReservationServiceTest test
 
 Expected: `concurrentReserveDoesNotOversell` passes.
 
-- [ ] **Step 6: Commit reservation core**
+- [x] **Step 6: Commit reservation core**
 
 ```powershell
 rtk git add backend/src/main/java/com/flashticket/reservation backend/src/test/java/com/flashticket/reservation
