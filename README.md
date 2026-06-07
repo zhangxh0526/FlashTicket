@@ -39,6 +39,7 @@ Prerequisite: Docker Desktop with Docker Compose.
 Set a JWT secret before starting the stack:
 
 ```powershell
+$env:POSTGRES_PASSWORD = "replace-with-a-database-password"
 $env:FLASHTICKET_JWT_SECRET = "replace-with-at-least-32-characters"
 cd infra
 docker compose up --build
@@ -48,7 +49,7 @@ The frontend and proxied API are available at `http://localhost:8088`. The nginx
 
 The compose stack starts:
 
-- `postgres` with database, user, and password `flashticket`
+- `postgres` with database and user `flashticket`; `POSTGRES_PASSWORD` is required
 - `redis`
 - `backend` with `SPRING_PROFILES_ACTIVE=redis`
 - `frontend` nginx on host port `8088`
@@ -63,7 +64,7 @@ $env:TOKEN = "<jwt-from-register-or-login>"
 k6 run tests/k6/reserve-ticket.js
 ```
 
-The script posts to `/api/reservations` using `tripId` 1 and unique idempotency keys with 100 VUs for 30 seconds. Status codes `200`, `409`, and `429` are treated as expected under contention. Override the trip with `$env:TRIP_ID = "2"` if needed.
+The script posts to `/api/reservations` using `tripId` 1 and unique idempotency keys with 100 VUs for 30 seconds. Status codes `200`, `409`, and `429` are treated as expected under contention, but the run fails if no 2xx reservation succeeds. Override the trip with `$env:TRIP_ID = "2"` if needed.
 
 ## Demo Flow
 

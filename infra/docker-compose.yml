@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: flashticket
       POSTGRES_USER: flashticket
-      POSTGRES_PASSWORD: flashticket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -29,7 +29,7 @@ services:
       SPRING_PROFILES_ACTIVE: redis
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flashticket
       SPRING_DATASOURCE_USERNAME: flashticket
-      SPRING_DATASOURCE_PASSWORD: flashticket
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       FLASHTICKET_JWT_SECRET: ${FLASHTICKET_JWT_SECRET:?Set FLASHTICKET_JWT_SECRET to at least 32 characters}
