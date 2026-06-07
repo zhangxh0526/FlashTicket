@@ -29,3 +29,6 @@
 - Task 3 质量审查发现订单唯一约束和 `TicketOrder.markPaid` 领域不变量问题；计划已修正为由后续 `OrderService` 约束活跃待支付订单，schema 保留历史订单。
 - Task 3 按质量审查修复订单 schema、`TicketOrder.markPaid`、状态字段长度和订单领域测试。
 - Task 3 最终规格复审通过，质量复审通过；后端测试 16 个通过。
+- Task 4 Authentication and RBAC 完成：注册/登录、BCrypt、JWT、RBAC、AuthController、AuthService、SecurityConfig 和安全测试。
+- Task 4 质量审查发现默认 JWT 密钥、actuator 暴露、重复注册竞态和登录状态码问题，已通过后续提交修复。
+- Task 4 最终规格复审通过，质量复审通过；后端测试 40 个通过。

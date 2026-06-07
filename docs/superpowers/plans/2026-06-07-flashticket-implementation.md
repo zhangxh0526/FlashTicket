@@ -587,7 +587,7 @@ rtk git commit -m "feat: add domain model and database schema"
 - Create DTO files listed under `auth\dto`.
 - Test: `backend\src\test\java\com\flashticket\auth\AuthServiceTest.java`
 
-- [ ] **Step 1: Write password hashing test**
+- [x] **Step 1: Write password hashing test**
 
 ```java
 package com.flashticket.auth;
@@ -609,7 +609,7 @@ class AuthServiceTest {
 }
 ```
 
-- [ ] **Step 2: Implement PasswordService**
+- [x] **Step 2: Implement PasswordService**
 
 ```java
 package com.flashticket.auth;
@@ -631,7 +631,7 @@ public class PasswordService {
 }
 ```
 
-- [ ] **Step 3: Implement DTOs**
+- [x] **Step 3: Implement DTOs**
 
 ```java
 package com.flashticket.auth.dto;
@@ -662,7 +662,7 @@ public record TokenResponse(String token, String role) {
 }
 ```
 
-- [ ] **Step 4: Implement SecurityConfig**
+- [x] **Step 4: Implement SecurityConfig**
 
 ```java
 package com.flashticket.auth;
@@ -690,7 +690,7 @@ public class SecurityConfig {
 }
 ```
 
-- [ ] **Step 5: Run auth tests**
+- [x] **Step 5: Run auth tests**
 
 ```powershell
 rtk .\mvnw.cmd -Dtest=AuthServiceTest test
@@ -698,7 +698,7 @@ rtk .\mvnw.cmd -Dtest=AuthServiceTest test
 
 Expected: password hashing test passes.
 
-- [ ] **Step 6: Commit auth**
+- [x] **Step 6: Commit auth**
 
 ```powershell
 rtk git add backend/src/main/java/com/flashticket/auth backend/src/test/java/com/flashticket/auth
