@@ -16,13 +16,13 @@ public class AuditLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 64)
     private String actor;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 64)
     private String action;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 128)
     private String target;
 
     @Column(name = "created_at", nullable = false)

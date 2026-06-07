@@ -16,7 +16,7 @@ public class Trip {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "trip_no", nullable = false, unique = true)
+    @Column(name = "trip_no", nullable = false, unique = true, length = 32)
     private String tripNo;
 
     @Column(name = "from_station_id", nullable = false)

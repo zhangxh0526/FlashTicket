@@ -27,7 +27,7 @@ public class Reservation {
     @Column(name = "trip_id", nullable = false)
     private Long tripId;
 
-    @Column(name = "idempotency_key", nullable = false)
+    @Column(name = "idempotency_key", nullable = false, length = 96)
     private String idempotencyKey;
 
     @Column(nullable = false)

@@ -24,7 +24,7 @@ public class TicketOrder {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "order_no", nullable = false, unique = true)
+    @Column(name = "order_no", nullable = false, unique = true, length = 64)
     private String orderNo;
 
     @Column(name = "user_id", nullable = false)
