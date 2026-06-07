@@ -49,3 +49,7 @@
 - Task 9 Frontend Scaffold and Pages 完成：Vue/Vite 前端、登录/注册、票务预约、订单支付、后台创建车次。
 - Task 9 质量审查发现 CORS/dev proxy、前端幂等键和 401/403 会话清理问题，已返修。
 - Task 9 最终规格复审通过，质量复审通过；前端构建通过。
+- Task 10 Deployment, Pressure Test, and README 完成：新增 Docker Compose、Nginx、后端/前端 Dockerfile、k6 压测脚本和 README。
+- Task 10 初次质量审查发现 Redis profile 部署时库存未初始化、k6 可能全 409 仍通过、Postgres 密码硬编码等问题，已返修。
+- Task 10 最终规格复审通过：后端测试 114 个通过，前端构建通过；Docker 本地不可用，按环境限制记录。
+- Task 10 最终质量复审通过，无 Critical/Important 问题；Minor 记录为 Redis profile 下启动后新增车次库存需后续自动同步或重启初始化。

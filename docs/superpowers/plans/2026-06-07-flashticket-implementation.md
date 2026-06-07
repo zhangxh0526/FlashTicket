@@ -1318,7 +1318,7 @@ rtk git commit -m "feat: add Vue frontend"
 - Create: `tests\k6\reserve-ticket.js`
 - Create: `README.md`
 
-- [ ] **Step 1: Write Docker Compose**
+- [x] **Step 1: Write Docker Compose**
 
 ```yaml
 services:
@@ -1358,7 +1358,7 @@ services:
       - "5173:80"
 ```
 
-- [ ] **Step 2: Write k6 script**
+- [x] **Step 2: Write k6 script**
 
 ```js
 import http from 'k6/http'
@@ -1397,7 +1397,7 @@ export default function () {
 }
 ```
 
-- [ ] **Step 3: Write README verification commands**
+- [x] **Step 3: Write README verification commands**
 
 `README.md` must include:
 
@@ -1435,7 +1435,7 @@ k6 run tests/k6/reserve-ticket.js
 ```
 ```
 
-- [ ] **Step 4: Commit deployment assets**
+- [x] **Step 4: Commit deployment assets**
 
 ```powershell
 rtk git add infra tests README.md
