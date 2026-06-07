@@ -22,6 +22,14 @@ import com.flashticket.ticket.TripRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -156,12 +164,75 @@ class ReservationServiceTest {
     }
 
     @Test
+    void sameIdempotencyRaceWithOneSeatReturnsExistingReservationWithoutReservingTwice() throws Exception {
+        User user = user(10L, true);
+        Trip trip = trip(20L);
+        AtomicReference<Reservation> savedReservation = new AtomicReference<>();
+        AtomicInteger findCalls = new AtomicInteger();
+        CountDownLatch firstTwoFinds = new CountDownLatch(2);
+        AtomicInteger available = new AtomicInteger(1);
+        AtomicInteger reserveAttempts = new AtomicInteger();
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(tripRepository.findById(20L)).thenReturn(Optional.of(trip));
+        when(reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1"))
+                .thenAnswer(invocation -> {
+                    if (findCalls.incrementAndGet() <= 2) {
+                        firstTwoFinds.countDown();
+                        firstTwoFinds.await(200, TimeUnit.MILLISECONDS);
+                    }
+                    return Optional.ofNullable(savedReservation.get());
+                });
+        when(inventoryGateway.tryReserve(20L, 1)).thenAnswer(invocation -> {
+            reserveAttempts.incrementAndGet();
+            return available.getAndUpdate(current -> current > 0 ? current - 1 : current) > 0;
+        });
+        when(timeProvider.now()).thenReturn(BASE);
+        when(reservationRepository.saveAndFlush(any(Reservation.class))).thenAnswer(invocation -> {
+            Reservation saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 30L);
+            savedReservation.set(saved);
+            return saved;
+        });
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            Future<ReserveTicketResponse> first = executor.submit(() -> reserveAfterStart(start));
+            Future<ReserveTicketResponse> second = executor.submit(() -> reserveAfterStart(start));
+            start.countDown();
+
+            ReserveTicketResponse firstResponse = getUnchecked(first);
+            ReserveTicketResponse secondResponse = getUnchecked(second);
+
+            assertThat(firstResponse.reservationId()).isEqualTo(30L);
+            assertThat(secondResponse.reservationId()).isEqualTo(30L);
+            assertThat(reserveAttempts).hasValue(1);
+        } finally {
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
     void missingUserFailsLikeInvalidAuthentication() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> reservationService.reserve("alice", new ReserveTicketRequest(20L, "key-1")))
                 .isInstanceOf(AuthenticationFailedException.class)
                 .hasMessage("invalid authentication");
+    }
+
+    private ReserveTicketResponse reserveAfterStart(CountDownLatch start) throws Exception {
+        start.await();
+        return reservationService.reserve("alice", new ReserveTicketRequest(20L, "key-1"));
+    }
+
+    private static ReserveTicketResponse getUnchecked(Future<ReserveTicketResponse> future) throws Exception {
+        try {
+            return future.get(5, TimeUnit.SECONDS);
+        } catch (ExecutionException ex) {
+            throw new AssertionError("reservation call failed", ex.getCause());
+        }
     }
 
     private static User user(Long id, boolean enabled) {

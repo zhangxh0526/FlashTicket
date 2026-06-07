@@ -10,8 +10,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.springframework.stereotype.Component;
 
 class InMemoryInventoryGatewayTest {
+
+    @Test
+    void inMemoryGatewayIsNotDefaultSpringComponent() {
+        assertThat(InMemoryInventoryGateway.class.isAnnotationPresent(Component.class)).isFalse();
+    }
 
     @Test
     void concurrentReserveDoesNotOversell() throws Exception {

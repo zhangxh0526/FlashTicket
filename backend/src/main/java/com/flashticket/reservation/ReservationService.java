@@ -10,6 +10,7 @@ import com.flashticket.ticket.Trip;
 import com.flashticket.ticket.TripRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +19,7 @@ public class ReservationService {
 
     private static final int RESERVATION_QUANTITY = 1;
     private static final Duration RESERVATION_TTL = Duration.ofMinutes(15);
+    private static final int IDEMPOTENCY_LOCK_STRIPES = 64;
     private static final String RESERVED = "RESERVED";
 
     private final UserRepository userRepository;
@@ -25,6 +27,7 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final InventoryGateway inventoryGateway;
     private final TimeProvider timeProvider;
+    private final Object[] idempotencyLocks = new Object[IDEMPOTENCY_LOCK_STRIPES];
 
     public ReservationService(
             UserRepository userRepository,
@@ -37,6 +40,9 @@ public class ReservationService {
         this.reservationRepository = reservationRepository;
         this.inventoryGateway = inventoryGateway;
         this.timeProvider = timeProvider;
+        for (int i = 0; i < idempotencyLocks.length; i++) {
+            idempotencyLocks[i] = new Object();
+        }
     }
 
     public ReserveTicketResponse reserve(String username, ReserveTicketRequest request) {
@@ -46,12 +52,16 @@ public class ReservationService {
         Trip trip = tripRepository.findById(request.tripId())
                 .orElseThrow(() -> new IllegalArgumentException("trip not found"));
 
-        return reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(
-                        user.getId(),
-                        trip.getId(),
-                        request.idempotencyKey())
-                .map(this::toResponse)
-                .orElseGet(() -> createReservation(user, trip, request.idempotencyKey()));
+        // MVP-local striping serializes same idempotency keys within one JVM.
+        // The Redis/distributed inventory design can replace this boundary later.
+        synchronized (idempotencyLock(user.getId(), trip.getId(), request.idempotencyKey())) {
+            return reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(
+                            user.getId(),
+                            trip.getId(),
+                            request.idempotencyKey())
+                    .map(this::toResponse)
+                    .orElseGet(() -> createReservation(user, trip, request.idempotencyKey()));
+        }
     }
 
     private ReserveTicketResponse createReservation(User user, Trip trip, String idempotencyKey) {
@@ -86,5 +96,12 @@ public class ReservationService {
 
     private ReserveTicketResponse toResponse(Reservation reservation) {
         return new ReserveTicketResponse(reservation.getId(), reservation.getStatus());
+    }
+
+    private Object idempotencyLock(Long userId, Long tripId, String idempotencyKey) {
+        int index = Math.floorMod(
+                Objects.hash(userId, tripId, idempotencyKey),
+                idempotencyLocks.length);
+        return idempotencyLocks[index];
     }
 }

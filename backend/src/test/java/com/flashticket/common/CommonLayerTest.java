@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.flashticket.auth.AuthenticationFailedException;
 import com.flashticket.auth.DuplicateUsernameException;
+import com.flashticket.reservation.OutOfStockException;
 import com.flashticket.ticket.DuplicateTripException;
 import jakarta.validation.ConstraintViolationException;
 import java.lang.reflect.Method;
@@ -128,6 +129,14 @@ class CommonLayerTest {
                 new DuplicateTripException("tripNo already exists"));
         assertEquals("CONFLICT", duplicateTripResponse.code());
         assertEquals("tripNo already exists", duplicateTripResponse.message());
+
+        Method outOfStock = GlobalExceptionHandler.class.getMethod(
+                "handleOutOfStock", OutOfStockException.class);
+        assertHandler(outOfStock, OutOfStockException.class, HttpStatus.CONFLICT);
+        ApiResponse<Void> outOfStockResponse = handler.handleOutOfStock(
+                new OutOfStockException("ticket sold out"));
+        assertEquals("OUT_OF_STOCK", outOfStockResponse.code());
+        assertEquals("ticket sold out", outOfStockResponse.message());
     }
 
     private static void assertHandler(Method method, Class<?> handledType) {

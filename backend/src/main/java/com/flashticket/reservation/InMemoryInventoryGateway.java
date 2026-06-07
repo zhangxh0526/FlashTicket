@@ -2,11 +2,7 @@ package com.flashticket.reservation;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.springframework.context.annotation.Profile;
-import org.springframework.stereotype.Component;
 
-@Component
-@Profile("!redis")
 public class InMemoryInventoryGateway implements InventoryGateway {
 
     private final ConcurrentHashMap<Long, AtomicInteger> availableByTripId = new ConcurrentHashMap<>();
