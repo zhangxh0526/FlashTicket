@@ -17,3 +17,8 @@
 - 写入实现计划：`docs/superpowers/plans/2026-06-07-flashticket-implementation.md`。
 - 完成实现计划自检，修正测试依赖和订单 getter/Repository 方法说明。
 - 用户选择使用项目内 `.worktrees/` 作为隔离工作区目录。
+- 创建隔离工作区：`.worktrees/flashticket-implementation`，分支 `feature/flashticket-implementation`。
+- Task 1 Backend Scaffold 完成：生成 Spring Boot 后端脚手架并通过 baseline test。
+- Task 1 规格审查通过。
+- Task 1 质量审查发现 `backend/mvnw` 可执行位问题，已修复为 `100755`。
+- Task 1 质量复查通过，最新实现提交为 `1305b3a`。

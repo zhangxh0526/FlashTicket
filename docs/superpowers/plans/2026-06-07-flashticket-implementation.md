@@ -154,7 +154,7 @@ F:\面向对象\
 - Create: `backend\src\main\resources\application.yml`
 - Create: `backend\src\test\java\com\flashticket\ContextLoadsTest.java`
 
-- [ ] **Step 1: Download Spring Boot project with Maven Wrapper**
+- [x] **Step 1: Download Spring Boot project with Maven Wrapper**
 
 Run from `F:\面向对象`:
 
@@ -164,7 +164,7 @@ rtk powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://start.spring
 
 Expected: `backend.zip` exists.
 
-- [ ] **Step 2: Expand backend zip**
+- [x] **Step 2: Expand backend zip**
 
 Run:
 
@@ -174,7 +174,7 @@ rtk powershell -NoProfile -Command "Expand-Archive -LiteralPath 'backend.zip' -D
 
 Expected: `backend\mvnw.cmd` and `backend\pom.xml` exist.
 
-- [ ] **Step 3: Remove downloaded zip**
+- [x] **Step 3: Remove downloaded zip**
 
 Run:
 
@@ -184,7 +184,7 @@ rtk powershell -NoProfile -Command "Remove-Item -LiteralPath 'backend.zip'"
 
 Expected: `backend.zip` no longer exists.
 
-- [ ] **Step 4: Configure default application.yml**
+- [x] **Step 4: Configure default application.yml**
 
 Write `backend\src\main\resources\application.yml`:
 
@@ -203,7 +203,7 @@ management:
         include: health,info,metrics
 ```
 
-- [ ] **Step 5: Verify backend test baseline**
+- [x] **Step 5: Verify backend test baseline**
 
 Run from `backend`:
 
@@ -213,7 +213,7 @@ rtk .\mvnw.cmd test
 
 Expected: build succeeds and at least the generated context test passes.
 
-- [ ] **Step 6: Commit backend scaffold**
+- [x] **Step 6: Commit backend scaffold**
 
 Run:
 
