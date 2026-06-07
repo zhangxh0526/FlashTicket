@@ -1224,7 +1224,7 @@ rtk git commit -m "feat: add order payment and expiry flow"
 - Create: `frontend\src\stores\auth.ts`
 - Create views listed in the file structure.
 
-- [ ] **Step 1: Scaffold Vue project**
+- [x] **Step 1: Scaffold Vue project**
 
 Run from `F:\面向对象`:
 
@@ -1234,7 +1234,7 @@ rtk proxy npm create vite@latest frontend -- --template vue-ts
 
 Expected: `frontend\package.json` exists.
 
-- [ ] **Step 2: Install frontend dependencies**
+- [x] **Step 2: Install frontend dependencies**
 
 Run from `frontend`:
 
@@ -1244,7 +1244,7 @@ rtk proxy npm install vue-router pinia axios
 
 Expected: dependencies install successfully.
 
-- [ ] **Step 3: Implement API client**
+- [x] **Step 3: Implement API client**
 
 Write `frontend\src\services\api.ts`:
 
@@ -1265,7 +1265,7 @@ api.interceptors.request.use((config) => {
 })
 ```
 
-- [ ] **Step 4: Implement TripsView**
+- [x] **Step 4: Implement TripsView**
 
 Create a page that:
 
@@ -1291,7 +1291,7 @@ The page calls `GET /api/trips`, renders the list, and sends `POST /api/reservat
 }
 ```
 
-- [ ] **Step 5: Run frontend build**
+- [x] **Step 5: Run frontend build**
 
 Run from `frontend`:
 
@@ -1301,7 +1301,7 @@ rtk proxy npm run build
 
 Expected: Vite build succeeds and `frontend\dist` is created.
 
-- [ ] **Step 6: Commit frontend**
+- [x] **Step 6: Commit frontend**
 
 ```powershell
 rtk git add frontend
