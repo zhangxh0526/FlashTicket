@@ -1,0 +1,140 @@
+@startuml
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+title FlashTicket 领域类图（部分）
+
+class User {
+  +id: Long
+  +username: String
+  +passwordHash: String
+  +role: Role
+  +enabled: boolean
+  +createdAt: Instant
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+class Station {
+  +id: Long
+  +code: String
+  +name: String
+}
+
+class Trip {
+  +id: Long
+  +tripNo: String
+  +fromStationId: Long
+  +toStationId: Long
+  +departAt: Instant
+  +arriveAt: Instant
+  +saleStatus: String
+}
+
+class TicketInventory {
+  +id: Long
+  +tripId: Long
+  +totalQuantity: int
+  +availableQuantity: int
+  +version: long
+}
+
+class Reservation {
+  +id: Long
+  +userId: Long
+  +tripId: Long
+  +idempotencyKey: String
+  +status: String
+  +expiresAt: Instant
+  +createdAt: Instant
+}
+
+class TicketOrder {
+  +id: Long
+  +orderNo: String
+  +userId: Long
+  +tripId: Long
+  +reservationId: Long
+  +status: OrderStatus
+  +amountCents: int
+  +expiresAt: Instant
+  +paidAt: Instant
+  +createdAt: Instant
+  +markPaid(paidAt: Instant): void
+  +cancelIfExpired(now: Instant): boolean
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  CANCELED
+}
+
+class Payment {
+  +id: Long
+  +paymentNo: String
+  +orderId: Long
+  +status: String
+  +amountCents: int
+  +createdAt: Instant
+}
+
+class AuditLog {
+  +id: Long
+  +actor: String
+  +action: String
+  +target: String
+  +createdAt: Instant
+}
+
+interface InventoryGateway {
+  +tryReserve(tripId: Long, quantity: int): boolean
+  +release(tripId: Long, quantity: int): void
+  +available(tripId: Long): int
+}
+
+class DatabaseInventoryGateway
+class RedisInventoryGateway
+
+User "1" --> "0..*" Reservation : creates
+User "1" --> "0..*" TicketOrder : owns
+User --> Role
+Trip "0..*" --> "1" Station : fromStation
+Trip "0..*" --> "1" Station : toStation
+Trip "1" *-- "1" TicketInventory : inventory
+Trip "1" --> "0..*" Reservation : target
+Trip "1" --> "0..*" TicketOrder : ordered
+Reservation "1" --> "1" TicketOrder : produces
+TicketOrder "1" --> "0..1" Payment : paidBy
+TicketOrder --> OrderStatus
+DatabaseInventoryGateway ..|> InventoryGateway
+RedisInventoryGateway ..|> InventoryGateway
+InventoryGateway ..> TicketInventory : reserves/releases
+AuditLog ..> User : actor
+
+note right of TicketInventory
+不变量：
+0 <= availableQuantity <= totalQuantity
+version 支持数据库乐观并发控制
+end note
+
+note bottom of Reservation
+幂等约束：
+unique(userId, tripId, idempotencyKey)
+重复提交返回已有预约/订单
+end note
+
+note right of TicketOrder
+订单状态不变量：
+已取消订单不能支付
+已支付订单重复支付保持幂等
+超时待支付订单取消并释放库存
+end note
+
+note bottom of InventoryGateway
+默认 profile 使用数据库原子更新；
+redis profile 使用 Redis Lua 原子扣减。
+end note
+@enduml

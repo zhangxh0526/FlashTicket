@@ -1453,7 +1453,7 @@ rtk git commit -m "chore: add deployment and pressure test assets"
 - Create: `docs\diagrams\deployment.puml`
 - Create: `docs\report\outline.md`
 
-- [ ] **Step 1: Create use-case diagram**
+- [x] **Step 1: Create use-case diagram**
 
 ```plantuml
 @startuml
@@ -1474,7 +1474,7 @@ rectangle FlashTicket {
 @enduml
 ```
 
-- [ ] **Step 2: Create domain class diagram**
+- [x] **Step 2: Create domain class diagram**
 
 ```plantuml
 @startuml
@@ -1517,7 +1517,7 @@ TicketOrder "1" --> "0..1" Payment
 @enduml
 ```
 
-- [ ] **Step 3: Create report outline**
+- [x] **Step 3: Create report outline**
 
 `docs\report\outline.md` must include these headings:
 
@@ -1541,7 +1541,7 @@ TicketOrder "1" --> "0..1" Payment
 15. 总结
 ```
 
-- [ ] **Step 4: Commit report materials**
+- [x] **Step 4: Commit report materials**
 
 ```powershell
 rtk git add docs/diagrams docs/report

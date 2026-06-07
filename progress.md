@@ -53,3 +53,4 @@
 - Task 10 初次质量审查发现 Redis profile 部署时库存未初始化、k6 可能全 409 仍通过、Postgres 密码硬编码等问题，已返修。
 - Task 10 最终规格复审通过：后端测试 114 个通过，前端构建通过；Docker 本地不可用，按环境限制记录。
 - Task 10 最终质量复审通过，无 Critical/Important 问题；Minor 记录为 Redis profile 下启动后新增车次库存需后续自动同步或重启初始化。
+- Task 11 Diagrams and Report Materials 完成：新增用例图、领域类图、组件图、部署图和中文报告大纲，覆盖课程 11 项要求。

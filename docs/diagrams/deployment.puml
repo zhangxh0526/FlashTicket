@@ -1,0 +1,44 @@
+@startuml
+skinparam shadowing false
+title FlashTicket 部署图
+
+actor "普通用户 / 管理员\nBrowser" as Browser
+actor "k6 压测客户端" as K6
+
+node "Docker Host" as DockerHost {
+  frame "Docker network: flashticket" as DockerNetwork {
+    node "frontend container\nNginx + Vue build\nhost 8088 -> container 80\nSPA assets + nginx.conf" as Frontend
+
+    node "backend API service\nSpring Boot 8080\nstateless replicas: N\nAuth/Ticket/Reservation/Order/Payment/Admin" as Backend
+
+    database "postgres container\nPostgreSQL 17\nTCP 5432\nusers/trips/inventory/reservations/orders/payments" as Postgres
+
+    database "redis container\nRedis 8\nTCP 6379\nstock:trip:{id} + Lua atomic reserve" as Redis
+  }
+}
+
+Browser --> Frontend : HTTP :8088\nVue pages + /api/*
+K6 --> Frontend : HTTP :8088\n100 VUs reservation pressure
+Frontend --> Backend : HTTP :8080\n/api/*, /actuator/health
+Backend --> Postgres : JDBC\nread/write transactions
+Backend --> Redis : RESP/TCP\nLua inventory deduction\nredis profile
+
+note right of Backend
+后端节点无状态：
+JWT 鉴权，不保存本地会话；
+订单、预约、支付持久化到 PostgreSQL；
+热点库存走 Redis Lua。
+end note
+
+note bottom of DockerNetwork
+高吞吐/高并发/低时延支撑：
+Nginx 统一入口，API 节点可横向扩展；
+Redis 原子库存扣减减少数据库热点写冲突；
+PostgreSQL 保留最终一致的业务记录与唯一约束。
+end note
+
+note bottom of Frontend
+当前 Docker Compose 暴露 host port 8088；
+后端容器通过 expose 8080 仅在 Docker 网络内访问。
+end note
+@enduml

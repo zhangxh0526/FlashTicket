@@ -1,0 +1,74 @@
+@startuml
+skinparam shadowing false
+skinparam componentStyle rectangle
+title FlashTicket 组件图
+
+actor "浏览器用户/管理员" as BrowserUser
+actor "k6 压测客户端" as K6
+
+component "Vue 3 Frontend\n登录/查询/抢票/订单/后台" as Frontend
+component "Nginx Reverse Proxy\n静态资源 + /api 转发 + /actuator/health" as Nginx
+
+package "Spring Boot Backend（无状态 REST API）" as Backend {
+  component "Auth Module\n注册/登录/JWT/RBAC" as Auth
+  component "Ticket Catalog Module\n车次查询/余票展示" as Ticket
+  component "Admin Module\n车次与库存维护" as Admin
+  component "Reservation Module\n抢票预约/幂等键/无超卖" as Reservation
+  component "Order Module\n待支付订单/订单查询/过期取消" as Order
+  component "Payment Module\n模拟支付/支付幂等" as Payment
+  component "Common & Security\nApiResponse/异常处理/JWT Filter" as Common
+  interface "InventoryGateway" as InventoryGateway
+  component "DatabaseInventoryGateway\n默认 profile：DB 原子扣减" as DbGateway
+  component "RedisInventoryGateway\nredis profile：Lua 原子扣减" as RedisGateway
+  component "OrderExpiryJob\n定时取消超时订单" as ExpiryJob
+}
+
+database "PostgreSQL\n用户/车次/库存/预约/订单/支付/审计" as Postgres
+database "Redis\n热点库存 stock:trip:{id}\nLua reserve/release" as Redis
+
+BrowserUser --> Frontend : 使用页面
+BrowserUser --> Nginx : HTTP :8088
+K6 --> Nginx : HTTP 压测 /api/reservations
+Nginx --> Frontend : serve index.html/assets
+Nginx --> Backend : HTTP /api/*, /actuator/health
+
+Auth --> Common
+Ticket --> Common
+Admin --> Common
+Reservation --> Common
+Order --> Common
+Payment --> Common
+
+Admin --> Ticket : create trip + inventory
+Reservation --> Ticket : validate trip
+Reservation --> InventoryGateway : tryReserve(1)
+Reservation --> Order : create pending order
+Order --> ExpiryJob : expired pending orders
+ExpiryJob --> InventoryGateway : release(1)
+Payment --> Order : mark paid
+
+DbGateway ..|> InventoryGateway
+RedisGateway ..|> InventoryGateway
+DbGateway --> Postgres : SQL atomic update\nWHERE available >= quantity
+RedisGateway --> Redis : EVAL Lua\nDECRBY if enough
+
+Auth --> Postgres : app_user
+Ticket --> Postgres : trip/station/inventory
+Admin --> Postgres : trip/station/inventory
+Reservation --> Postgres : reservation
+Order --> Postgres : ticket_order
+Payment --> Postgres : payment
+
+note right of Backend
+后端服务无会话状态：
+JWT 携带身份，业务状态落在 PostgreSQL/Redis。
+因此 API 节点可以水平扩展以提升吞吐。
+end note
+
+note bottom of Reservation
+高并发关键点：
+幂等键防重复提交；
+库存网关隔离 Redis Lua 与 DB 原子事务；
+订单创建失败时释放已锁定库存。
+end note
+@enduml

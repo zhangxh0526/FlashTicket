@@ -1,0 +1,52 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+title FlashTicket 用例图
+
+actor "游客" as Guest
+actor "注册用户" as RegisteredUser
+actor "管理员" as Admin
+
+Guest <|-- RegisteredUser
+RegisteredUser <|-- Admin
+
+rectangle "FlashTicket 高并发票务预约系统" {
+  usecase "注册" as UCRegister
+  usecase "登录" as UCLogin
+  usecase "查询票务" as UCQuery
+  usecase "提交抢票预约" as UCReserve
+  usecase "库存原子锁定" as UCLockStock
+  usecase "生成待支付订单" as UCCreateOrder
+  usecase "查看订单" as UCViewOrder
+  usecase "模拟支付" as UCPay
+  usecase "维护票务资源" as UCAdminTrip
+  usecase "查看健康状态/\n压测观察" as UCObserve
+}
+
+Guest --> UCRegister
+Guest --> UCLogin
+Guest --> UCQuery
+
+RegisteredUser --> UCLogin
+RegisteredUser --> UCQuery
+RegisteredUser --> UCReserve
+RegisteredUser --> UCViewOrder
+RegisteredUser --> UCPay
+
+Admin --> UCAdminTrip
+Admin --> UCObserve
+
+UCReserve ..> UCLogin : <<include>>\n已认证
+UCReserve ..> UCQuery : <<include>>\n选择目标车次
+UCReserve ..> UCLockStock : <<include>>\nRedis Lua 或 DB 原子扣减
+UCReserve ..> UCCreateOrder : <<include>>\n库存锁定后创建订单
+UCPay ..> UCViewOrder : <<include>>\n确认待支付订单
+UCAdminTrip ..> UCLogin : <<include>>\nRBAC 管理员权限
+
+note bottom of UCReserve
+关键用户流程：
+登录 -> 查询票务 -> 提交抢票预约 ->
+库存锁定 -> 生成待支付订单 -> 模拟支付
+end note
+@enduml
