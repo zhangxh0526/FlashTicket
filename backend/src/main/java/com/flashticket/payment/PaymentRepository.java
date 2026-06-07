@@ -8,4 +8,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Optional<Payment> findByPaymentNo(String paymentNo);
 
     Optional<Payment> findByOrderId(Long orderId);
+
+    long countByOrderId(Long orderId);
 }

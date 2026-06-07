@@ -134,6 +134,28 @@ class OrderServiceTest {
                 .hasMessage("order not found");
     }
 
+    @Test
+    void cancelExpiredOrderReturnsTripIdOnlyWhenConditionalUpdateSucceeds() {
+        TicketOrder order = order("O-1", 10L, 20L, 30L, BASE.minusSeconds(1), BASE.minusSeconds(60));
+        when(orderRepository.findById(130L)).thenReturn(Optional.of(order));
+        when(orderRepository.cancelExpiredPendingOrder(130L, BASE)).thenReturn(1);
+
+        Optional<Long> tripId = orderService.cancelExpiredOrder(130L, BASE);
+
+        assertThat(tripId).contains(20L);
+    }
+
+    @Test
+    void cancelExpiredOrderReturnsEmptyWhenConditionalUpdateLosesRace() {
+        TicketOrder order = order("O-1", 10L, 20L, 30L, BASE.minusSeconds(1), BASE.minusSeconds(60));
+        when(orderRepository.findById(130L)).thenReturn(Optional.of(order));
+        when(orderRepository.cancelExpiredPendingOrder(130L, BASE)).thenReturn(0);
+
+        Optional<Long> tripId = orderService.cancelExpiredOrder(130L, BASE);
+
+        assertThat(tripId).isEmpty();
+    }
+
     private static User user(Long id, boolean enabled) {
         User user = new User("alice", "hash", Role.USER, enabled, BASE);
         ReflectionTestUtils.setField(user, "id", id);

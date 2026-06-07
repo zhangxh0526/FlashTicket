@@ -18,6 +18,25 @@ public interface TicketOrderRepository extends JpaRepository<TicketOrder, Long> 
 
     List<TicketOrder> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    long countByReservationId(Long reservationId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update TicketOrder ticketOrder
+            set ticketOrder.status = com.flashticket.order.OrderStatus.PAID,
+                ticketOrder.paidAt = :paidAt
+            where ticketOrder.id = :orderId
+              and ticketOrder.userId = :userId
+              and ticketOrder.orderNo = :orderNo
+              and ticketOrder.status = com.flashticket.order.OrderStatus.PENDING_PAYMENT
+              and ticketOrder.expiresAt >= :paidAt
+            """)
+    int markPendingOrderPaid(
+            @Param("orderId") Long orderId,
+            @Param("userId") Long userId,
+            @Param("orderNo") String orderNo,
+            @Param("paidAt") Instant paidAt);
+
     @Query("""
             select ticketOrder
             from TicketOrder ticketOrder

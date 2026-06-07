@@ -5,8 +5,10 @@ import com.flashticket.auth.User;
 import com.flashticket.auth.UserRepository;
 import com.flashticket.order.dto.OrderResponse;
 import com.flashticket.reservation.Reservation;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -67,6 +69,14 @@ public class OrderService {
         TicketOrder order = orderRepository.findByOrderNoAndUserId(orderNo, user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("order not found"));
         return toResponse(order);
+    }
+
+    @Transactional
+    public Optional<Long> cancelExpiredOrder(Long orderId, Instant now) {
+        return orderRepository.findById(orderId)
+                .filter(order -> order.getStatus() == OrderStatus.PENDING_PAYMENT)
+                .filter(order -> orderRepository.cancelExpiredPendingOrder(order.getId(), now) == 1)
+                .map(TicketOrder::getTripId);
     }
 
     public OrderResponse toResponse(TicketOrder order) {

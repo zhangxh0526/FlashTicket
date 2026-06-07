@@ -12,16 +12,17 @@ import com.flashticket.auth.Role;
 import com.flashticket.auth.User;
 import com.flashticket.auth.UserRepository;
 import com.flashticket.common.TimeProvider;
-import com.flashticket.order.OrderStatus;
 import com.flashticket.order.TicketOrder;
 import com.flashticket.order.TicketOrderRepository;
 import com.flashticket.order.dto.OrderResponse;
+import java.lang.reflect.Method;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
 class PaymentServiceTest {
 
@@ -38,22 +39,32 @@ class PaymentServiceTest {
             timeProvider);
 
     @Test
+    void payHasTransactionBoundaryForOrderUpdateAndPaymentInsert() throws Exception {
+        Method pay = PaymentService.class.getMethod("pay", String.class, String.class);
+
+        assertThat(pay.getAnnotation(Transactional.class)).isNotNull();
+    }
+
+    @Test
     void paymentMarksPendingOrderPaidAndCreatesPaidPayment() {
         User user = user(10L);
-        TicketOrder order = order("O-1", BASE.plusSeconds(60));
+        TicketOrder pendingOrder = order("O-1", BASE.plusSeconds(60));
+        TicketOrder paidOrder = paidOrder("O-1", BASE.plusSeconds(60), BASE.plusSeconds(30));
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
-        when(orderRepository.findByOrderNoAndUserId("O-1", 10L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByOrderNoAndUserId("O-1", 10L))
+                .thenReturn(Optional.of(pendingOrder))
+                .thenReturn(Optional.of(pendingOrder))
+                .thenReturn(Optional.of(paidOrder));
+        when(orderRepository.markPendingOrderPaid(40L, 10L, "O-1", BASE.plusSeconds(30))).thenReturn(1);
         when(paymentRepository.findByOrderId(40L)).thenReturn(Optional.empty());
         when(timeProvider.now()).thenReturn(BASE.plusSeconds(30));
-        when(orderRepository.save(order)).thenReturn(order);
         when(paymentRepository.saveAndFlush(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OrderResponse response = paymentService.pay("alice", "O-1");
 
         assertThat(response.orderNo()).isEqualTo("O-1");
         assertThat(response.status()).isEqualTo("PAID");
-        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
-        assertThat(order.getPaidAt()).isEqualTo(BASE.plusSeconds(30));
+        verify(orderRepository).markPendingOrderPaid(40L, 10L, "O-1", BASE.plusSeconds(30));
 
         ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
         verify(paymentRepository).saveAndFlush(paymentCaptor.capture());
@@ -88,24 +99,69 @@ class PaymentServiceTest {
     @Test
     void concurrentPaymentInsertRaceReturnsExistingPaymentOrderWithoutSecondRow() {
         User user = user(10L);
-        TicketOrder order = order("O-1", BASE.plusSeconds(60));
+        TicketOrder pendingOrder = order("O-1", BASE.plusSeconds(60));
         Instant paidAt = BASE.plusSeconds(30);
+        TicketOrder paidOrder = paidOrder("O-1", BASE.plusSeconds(60), paidAt);
         Payment existingPayment = new Payment("P-1", 40L, "PAID", 5000, paidAt);
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
-        when(orderRepository.findByOrderNoAndUserId("O-1", 10L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByOrderNoAndUserId("O-1", 10L))
+                .thenReturn(Optional.of(pendingOrder))
+                .thenReturn(Optional.of(pendingOrder))
+                .thenReturn(Optional.of(paidOrder));
+        when(orderRepository.markPendingOrderPaid(40L, 10L, "O-1", paidAt)).thenReturn(1);
         when(paymentRepository.findByOrderId(40L))
                 .thenReturn(Optional.empty())
                 .thenReturn(Optional.of(existingPayment));
         when(timeProvider.now()).thenReturn(paidAt);
-        when(orderRepository.save(order)).thenReturn(order);
         when(paymentRepository.saveAndFlush(any(Payment.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate payment"));
 
         OrderResponse response = paymentService.pay("alice", "O-1");
 
         assertThat(response.status()).isEqualTo("PAID");
-        assertThat(order.getPaidAt()).isEqualTo(paidAt);
         verify(paymentRepository).saveAndFlush(any(Payment.class));
+    }
+
+    @Test
+    void concurrentPaymentAfterAnotherTransactionPaidOrderReturnsPaidWithoutSecondPayment() {
+        User user = user(10L);
+        TicketOrder pendingOrder = order("O-1", BASE.plusSeconds(60));
+        Instant paidAt = BASE.plusSeconds(30);
+        TicketOrder paidOrder = paidOrder("O-1", BASE.plusSeconds(60), paidAt.minusSeconds(1));
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(orderRepository.findByOrderNoAndUserId("O-1", 10L))
+                .thenReturn(Optional.of(pendingOrder))
+                .thenReturn(Optional.of(pendingOrder))
+                .thenReturn(Optional.of(paidOrder));
+        when(orderRepository.markPendingOrderPaid(40L, 10L, "O-1", paidAt)).thenReturn(0);
+        when(timeProvider.now()).thenReturn(paidAt);
+
+        OrderResponse response = paymentService.pay("alice", "O-1");
+
+        assertThat(response.status()).isEqualTo("PAID");
+        assertThat(response.expiresAt()).isEqualTo(BASE.plusSeconds(60));
+        verify(paymentRepository, never()).saveAndFlush(any(Payment.class));
+    }
+
+    @Test
+    void paymentDoesNotOverwriteConcurrentlyCanceledOrder() {
+        User user = user(10L);
+        TicketOrder pendingOrder = order("O-1", BASE.plusSeconds(60));
+        TicketOrder canceledOrder = order("O-1", BASE.plusSeconds(60));
+        canceledOrder.cancelIfExpired(BASE.plusSeconds(61));
+        Instant paidAt = BASE.plusSeconds(30);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(orderRepository.findByOrderNoAndUserId("O-1", 10L))
+                .thenReturn(Optional.of(pendingOrder))
+                .thenReturn(Optional.of(pendingOrder))
+                .thenReturn(Optional.of(canceledOrder));
+        when(orderRepository.markPendingOrderPaid(40L, 10L, "O-1", paidAt)).thenReturn(0);
+        when(timeProvider.now()).thenReturn(paidAt);
+
+        assertThatThrownBy(() -> paymentService.pay("alice", "O-1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("canceled order cannot be paid");
+        verify(paymentRepository, never()).saveAndFlush(any(Payment.class));
     }
 
     @Test
@@ -148,6 +204,12 @@ class PaymentServiceTest {
     private static TicketOrder order(String orderNo, Instant expiresAt) {
         TicketOrder order = new TicketOrder(orderNo, 10L, 20L, 30L, 5000, expiresAt, BASE);
         ReflectionTestUtils.setField(order, "id", 40L);
+        return order;
+    }
+
+    private static TicketOrder paidOrder(String orderNo, Instant expiresAt, Instant paidAt) {
+        TicketOrder order = order(orderNo, expiresAt);
+        order.markPaid(paidAt);
         return order;
     }
 }

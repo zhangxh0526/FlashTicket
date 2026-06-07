@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PaymentService {
@@ -41,6 +42,7 @@ public class PaymentService {
         }
     }
 
+    @Transactional
     public OrderResponse pay(String username, String orderNo) {
         User user = requireEnabledUser(username);
         TicketOrder order = findOwnedOrder(orderNo, user.getId());
@@ -48,35 +50,55 @@ public class PaymentService {
         synchronized (paymentLock(order.getId())) {
             TicketOrder current = findOwnedOrder(orderNo, user.getId());
             Long orderId = requireOrderId(current);
-            Optional<Payment> existingPayment = paymentRepository.findByOrderId(orderId);
 
             if (current.getStatus() == OrderStatus.PAID) {
                 return toResponse(current);
             }
-
-            Instant paidAt = timeProvider.now();
-            try {
-                current.markPaid(paidAt);
-            } catch (IllegalStateException ex) {
-                throw new IllegalArgumentException(ex.getMessage(), ex);
+            if (current.getStatus() == OrderStatus.CANCELED) {
+                throw new IllegalArgumentException("canceled order cannot be paid");
             }
 
-            TicketOrder savedOrder = orderRepository.save(current);
+            Instant paidAt = timeProvider.now();
+            if (paidAt.isAfter(current.getExpiresAt())) {
+                throw new IllegalArgumentException("expired order cannot be paid");
+            }
+
+            int updated = orderRepository.markPendingOrderPaid(orderId, user.getId(), orderNo, paidAt);
+            if (updated == 0) {
+                return handlePaymentUpdateConflict(orderNo, user.getId(), paidAt);
+            }
+
+            TicketOrder paidOrder = findOwnedOrder(orderNo, user.getId());
+            Optional<Payment> existingPayment = paymentRepository.findByOrderId(orderId);
             if (existingPayment.isEmpty()) {
                 try {
                     paymentRepository.saveAndFlush(new Payment(
                             generatePaymentNo(),
                             orderId,
                             PAID,
-                            savedOrder.getAmountCents(),
+                            paidOrder.getAmountCents(),
                             paidAt));
                 } catch (DataIntegrityViolationException ex) {
                     paymentRepository.findByOrderId(orderId)
                             .orElseThrow(() -> ex);
                 }
             }
-            return toResponse(savedOrder);
+            return toResponse(paidOrder);
         }
+    }
+
+    private OrderResponse handlePaymentUpdateConflict(String orderNo, Long userId, Instant paidAt) {
+        TicketOrder current = findOwnedOrder(orderNo, userId);
+        if (current.getStatus() == OrderStatus.PAID) {
+            return toResponse(current);
+        }
+        if (current.getStatus() == OrderStatus.CANCELED) {
+            throw new IllegalArgumentException("canceled order cannot be paid");
+        }
+        if (paidAt.isAfter(current.getExpiresAt())) {
+            throw new IllegalArgumentException("expired order cannot be paid");
+        }
+        throw new IllegalArgumentException("order cannot be paid");
     }
 
     private TicketOrder findOwnedOrder(String orderNo, Long userId) {

@@ -23,6 +23,7 @@ import com.flashticket.ticket.Trip;
 import com.flashticket.ticket.TripRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
 class ReservationServiceTest {
 
@@ -153,6 +155,39 @@ class ReservationServiceTest {
         assertThatThrownBy(() -> reservationService.reserve("alice", new ReserveTicketRequest(20L, "key-1")))
                 .isSameAs(failure);
         verify(inventoryGateway).release(20L, 1);
+    }
+
+    @Test
+    void orderCreationFailureReleasesReservedStockBeforeRethrowing() {
+        User user = user(10L, true);
+        Trip trip = trip(20L);
+        RuntimeException failure = new RuntimeException("order creation failed");
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(tripRepository.findById(20L)).thenReturn(Optional.of(trip));
+        when(reservationRepository.findByUserIdAndTripIdAndIdempotencyKey(10L, 20L, "key-1"))
+                .thenReturn(Optional.empty());
+        when(inventoryGateway.tryReserve(20L, 1)).thenReturn(true);
+        when(timeProvider.now()).thenReturn(BASE);
+        when(reservationRepository.saveAndFlush(any(Reservation.class))).thenAnswer(invocation -> {
+            Reservation saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 30L);
+            return saved;
+        });
+        when(orderService.createPendingOrderIfAbsent(any(Reservation.class))).thenThrow(failure);
+
+        assertThatThrownBy(() -> reservationService.reserve("alice", new ReserveTicketRequest(20L, "key-1")))
+                .isSameAs(failure);
+        verify(inventoryGateway).release(20L, 1);
+    }
+
+    @Test
+    void reserveHasTransactionBoundaryForReservationAndOrderCreation() throws Exception {
+        Method reserve = ReservationService.class.getMethod(
+                "reserve",
+                String.class,
+                ReserveTicketRequest.class);
+
+        assertThat(reserve.getAnnotation(Transactional.class)).isNotNull();
     }
 
     @Test

@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.Objects;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReservationService {
@@ -50,6 +51,7 @@ public class ReservationService {
         }
     }
 
+    @Transactional
     public ReserveTicketResponse reserve(String username, ReserveTicketRequest request) {
         User user = userRepository.findByUsername(username)
                 .filter(User::isEnabled)
