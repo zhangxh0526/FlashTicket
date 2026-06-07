@@ -1552,14 +1552,14 @@ rtk git commit -m "docs: add diagrams and report outline"
 
 ## Verification Checklist
 
-- [ ] `rtk .\mvnw.cmd test` passes in `backend`.
-- [ ] `rtk proxy npm run build` passes in `frontend`.
-- [ ] `GET /actuator/health` returns healthy backend status.
-- [ ] A user can register, log in, query trips, reserve one ticket, pay, and view the order.
-- [ ] 100 concurrent reservation attempts for 10 tickets produce exactly 10 successful reservations in test.
-- [ ] Docker Compose instructions are present even if Docker Desktop must be installed before local verification.
-- [ ] k6 pressure script exists and can be run once Docker and k6 are installed.
-- [ ] Report outline covers every assignment requirement from the topic image.
+- [x] `rtk .\mvnw.cmd test` passes in `backend`.
+- [x] `rtk proxy npm run build` passes in `frontend`.
+- [x] `GET /actuator/health` returns healthy backend status.
+- [x] A user can register, log in, query trips, reserve one ticket, pay, and view the order.
+- [x] 100 concurrent reservation attempts for 10 tickets produce exactly 10 successful reservations in test.
+- [x] Docker Compose instructions are present even if Docker Desktop must be installed before local verification.
+- [x] k6 pressure script exists and can be run once Docker and k6 are installed.
+- [x] Report outline covers every assignment requirement from the topic image.
 
 ## Spec Coverage Review
 

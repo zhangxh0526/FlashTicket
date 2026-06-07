@@ -54,3 +54,8 @@
 - Task 10 最终规格复审通过：后端测试 114 个通过，前端构建通过；Docker 本地不可用，按环境限制记录。
 - Task 10 最终质量复审通过，无 Critical/Important 问题；Minor 记录为 Redis profile 下启动后新增车次库存需后续自动同步或重启初始化。
 - Task 11 Diagrams and Report Materials 完成：新增用例图、领域类图、组件图、部署图和中文报告大纲，覆盖课程 11 项要求。
+- Task 11 质量审查发现部署网络命名、健康/压测用例归类、限流表述不准确等 Important 问题，已返修并通过质量复审。
+- 最终本地验证发现默认 `/actuator/health` 在无 Redis/RabbitMQ 环境返回 503；按 TDD 修复默认 health 配置，`redis` profile 保留 Redis health，后端测试 114 个通过。
+- 最终前端构建通过；本地 API smoke flow 通过：注册、登录、查询 G1001、预约、支付、订单列表。
+- Playwright CLI 前端验证通过：注册后进入 `/trips`，预约后进入 `/orders`，订单支付后状态变为 `PAID`；截图保存在 `docs/report/screenshots/frontend-login.png`、`frontend-trips.png`、`frontend-orders.png`、`frontend-orders-paid.png`。
+- Docker、k6、PlantUML CLI 本机未安装；Docker Compose、k6 脚本和 PlantUML 源文件已通过文件审查和子代理审查。
