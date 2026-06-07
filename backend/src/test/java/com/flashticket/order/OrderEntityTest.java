@@ -3,7 +3,9 @@ package com.flashticket.order;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 class OrderEntityTest {
@@ -15,6 +17,17 @@ class OrderEntityTest {
         TicketOrder order = newOrder(BASE.plusSeconds(60));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    void ticketOrderDeclaresUniqueReservationConstraint() {
+        Table table = TicketOrder.class.getAnnotation(Table.class);
+
+        assertThat(table.uniqueConstraints())
+                .anySatisfy(constraint -> {
+                    assertThat(constraint.name()).isEqualTo("uk_ticket_order_reservation_id");
+                    assertThat(Arrays.asList(constraint.columnNames())).containsExactly("reservation_id");
+                });
     }
 
     @Test

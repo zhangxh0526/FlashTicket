@@ -12,8 +12,8 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PaymentService {
@@ -41,7 +41,6 @@ public class PaymentService {
         }
     }
 
-    @Transactional
     public OrderResponse pay(String username, String orderNo) {
         User user = requireEnabledUser(username);
         TicketOrder order = findOwnedOrder(orderNo, user.getId());
@@ -64,12 +63,17 @@ public class PaymentService {
 
             TicketOrder savedOrder = orderRepository.save(current);
             if (existingPayment.isEmpty()) {
-                paymentRepository.save(new Payment(
-                        generatePaymentNo(),
-                        orderId,
-                        PAID,
-                        savedOrder.getAmountCents(),
-                        paidAt));
+                try {
+                    paymentRepository.saveAndFlush(new Payment(
+                            generatePaymentNo(),
+                            orderId,
+                            PAID,
+                            savedOrder.getAmountCents(),
+                            paidAt));
+                } catch (DataIntegrityViolationException ex) {
+                    paymentRepository.findByOrderId(orderId)
+                            .orElseThrow(() -> ex);
+                }
             }
             return toResponse(savedOrder);
         }

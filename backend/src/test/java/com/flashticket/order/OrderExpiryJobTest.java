@@ -24,17 +24,19 @@ class OrderExpiryJobTest {
     private final OrderExpiryJob expiryJob = new OrderExpiryJob(orderRepository, inventoryGateway, timeProvider);
 
     @Test
-    void expiredPendingOrderReleasesInventoryExactlyOnceAcrossRepeatedScans() {
+    void expiredPendingOrderReleasesInventoryOnlyWhenConditionalCancelUpdatesOneRow() {
         TicketOrder order = order("O-1", 20L, BASE.minusSeconds(1));
         when(timeProvider.now()).thenReturn(BASE);
         when(orderRepository.findPendingOrdersExpiredBefore(BASE)).thenReturn(List.of(order));
+        when(orderRepository.cancelExpiredPendingOrder(40L, BASE))
+                .thenReturn(1)
+                .thenReturn(0);
 
         expiryJob.cancelExpiredOrders();
         expiryJob.cancelExpiredOrders();
 
-        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
         verify(inventoryGateway, times(1)).release(20L, 1);
-        verify(orderRepository, times(1)).save(order);
+        verify(orderRepository, times(2)).cancelExpiredPendingOrder(40L, BASE);
     }
 
     @Test
@@ -48,7 +50,7 @@ class OrderExpiryJobTest {
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
         verify(inventoryGateway, never()).release(20L, 1);
-        verify(orderRepository, never()).save(order);
+        verify(orderRepository, never()).cancelExpiredPendingOrder(40L, BASE);
     }
 
     private static TicketOrder order(String orderNo, Long tripId, Instant expiresAt) {

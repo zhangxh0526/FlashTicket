@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class PaymentServiceTest {
@@ -45,7 +46,7 @@ class PaymentServiceTest {
         when(paymentRepository.findByOrderId(40L)).thenReturn(Optional.empty());
         when(timeProvider.now()).thenReturn(BASE.plusSeconds(30));
         when(orderRepository.save(order)).thenReturn(order);
-        when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(paymentRepository.saveAndFlush(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OrderResponse response = paymentService.pay("alice", "O-1");
 
@@ -55,7 +56,7 @@ class PaymentServiceTest {
         assertThat(order.getPaidAt()).isEqualTo(BASE.plusSeconds(30));
 
         ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
-        verify(paymentRepository).save(paymentCaptor.capture());
+        verify(paymentRepository).saveAndFlush(paymentCaptor.capture());
         Payment payment = paymentCaptor.getValue();
         assertThat(payment.getPaymentNo()).isNotBlank();
         assertThat(payment.getOrderId()).isEqualTo(40L);
@@ -79,9 +80,32 @@ class PaymentServiceTest {
 
         assertThat(response.status()).isEqualTo("PAID");
         assertThat(order.getPaidAt()).isEqualTo(firstPaidAt);
-        verify(paymentRepository, never()).save(any(Payment.class));
+        verify(paymentRepository, never()).saveAndFlush(any(Payment.class));
         verify(orderRepository, never()).save(order);
         verify(timeProvider, never()).now();
+    }
+
+    @Test
+    void concurrentPaymentInsertRaceReturnsExistingPaymentOrderWithoutSecondRow() {
+        User user = user(10L);
+        TicketOrder order = order("O-1", BASE.plusSeconds(60));
+        Instant paidAt = BASE.plusSeconds(30);
+        Payment existingPayment = new Payment("P-1", 40L, "PAID", 5000, paidAt);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(orderRepository.findByOrderNoAndUserId("O-1", 10L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(40L))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existingPayment));
+        when(timeProvider.now()).thenReturn(paidAt);
+        when(orderRepository.save(order)).thenReturn(order);
+        when(paymentRepository.saveAndFlush(any(Payment.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate payment"));
+
+        OrderResponse response = paymentService.pay("alice", "O-1");
+
+        assertThat(response.status()).isEqualTo("PAID");
+        assertThat(order.getPaidAt()).isEqualTo(paidAt);
+        verify(paymentRepository).saveAndFlush(any(Payment.class));
     }
 
     @Test
@@ -97,7 +121,7 @@ class PaymentServiceTest {
         assertThatThrownBy(() -> paymentService.pay("alice", "O-1"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("canceled order cannot be paid");
-        verify(paymentRepository, never()).save(any(Payment.class));
+        verify(paymentRepository, never()).saveAndFlush(any(Payment.class));
     }
 
     @Test
@@ -112,7 +136,7 @@ class PaymentServiceTest {
         assertThatThrownBy(() -> paymentService.pay("alice", "O-1"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("expired order cannot be paid");
-        verify(paymentRepository, never()).save(any(Payment.class));
+        verify(paymentRepository, never()).saveAndFlush(any(Payment.class));
     }
 
     private static User user(Long id) {

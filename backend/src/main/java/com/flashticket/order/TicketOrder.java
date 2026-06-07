@@ -8,10 +8,15 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 
 @Entity
-@Table(name = "ticket_order")
+@Table(
+        name = "ticket_order",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_ticket_order_reservation_id",
+                columnNames = "reservation_id"))
 public class TicketOrder {
 
     @Id

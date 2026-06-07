@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class OrderServiceTest {
@@ -67,6 +68,22 @@ class OrderServiceTest {
 
         assertThat(order).isSameAs(existing);
         verify(orderRepository, never()).saveAndFlush(any(TicketOrder.class));
+    }
+
+    @Test
+    void createPendingOrderHandlesConcurrentDuplicateInsertByReturningExistingOrder() {
+        Reservation reservation = reservation(30L, 10L, 20L);
+        TicketOrder existing = order("O-30", 10L, 20L, 30L, BASE.plus(Duration.ofMinutes(15)), BASE);
+        when(orderRepository.findByReservationId(30L))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existing));
+        when(orderRepository.saveAndFlush(any(TicketOrder.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate reservation order"));
+
+        TicketOrder order = orderService.createPendingOrderIfAbsent(reservation);
+
+        assertThat(order).isSameAs(existing);
+        verify(orderRepository).saveAndFlush(any(TicketOrder.class));
     }
 
     @Test

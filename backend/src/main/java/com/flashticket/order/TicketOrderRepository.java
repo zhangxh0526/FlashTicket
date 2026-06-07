@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -24,4 +25,14 @@ public interface TicketOrderRepository extends JpaRepository<TicketOrder, Long> 
               and ticketOrder.expiresAt < :now
             """)
     List<TicketOrder> findPendingOrdersExpiredBefore(@Param("now") Instant now);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update TicketOrder ticketOrder
+            set ticketOrder.status = com.flashticket.order.OrderStatus.CANCELED
+            where ticketOrder.id = :orderId
+              and ticketOrder.status = com.flashticket.order.OrderStatus.PENDING_PAYMENT
+              and ticketOrder.expiresAt < :now
+            """)
+    int cancelExpiredPendingOrder(@Param("orderId") Long orderId, @Param("now") Instant now);
 }

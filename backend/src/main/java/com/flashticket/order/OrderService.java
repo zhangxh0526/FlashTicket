@@ -8,6 +8,7 @@ import com.flashticket.reservation.Reservation;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,22 +30,26 @@ public class OrderService {
         }
     }
 
-    @Transactional
     public TicketOrder createPendingOrderIfAbsent(Reservation reservation) {
         if (reservation.getId() == null) {
             throw new IllegalArgumentException("reservation id is required");
         }
 
         synchronized (orderLock(reservation.getId())) {
-            return orderRepository.findByReservationId(reservation.getId())
-                    .orElseGet(() -> orderRepository.saveAndFlush(new TicketOrder(
-                            generateOrderNo(),
-                            reservation.getUserId(),
-                            reservation.getTripId(),
-                            reservation.getId(),
-                            MVP_AMOUNT_CENTS,
-                            reservation.getExpiresAt(),
-                            reservation.getCreatedAt())));
+            try {
+                return orderRepository.findByReservationId(reservation.getId())
+                        .orElseGet(() -> orderRepository.saveAndFlush(new TicketOrder(
+                                generateOrderNo(),
+                                reservation.getUserId(),
+                                reservation.getTripId(),
+                                reservation.getId(),
+                                MVP_AMOUNT_CENTS,
+                                reservation.getExpiresAt(),
+                                reservation.getCreatedAt())));
+            } catch (DataIntegrityViolationException ex) {
+                return orderRepository.findByReservationId(reservation.getId())
+                        .orElseThrow(() -> ex);
+            }
         }
     }
 

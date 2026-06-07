@@ -32,8 +32,8 @@ public class OrderExpiryJob {
     public void cancelExpiredOrders() {
         Instant now = timeProvider.now();
         for (TicketOrder order : orderRepository.findPendingOrdersExpiredBefore(now)) {
-            if (order.cancelIfExpired(now)) {
-                orderRepository.save(order);
+            if (order.getStatus() == OrderStatus.PENDING_PAYMENT
+                    && orderRepository.cancelExpiredPendingOrder(order.getId(), now) == 1) {
                 inventoryGateway.release(order.getTripId(), RESERVED_QUANTITY);
             }
         }

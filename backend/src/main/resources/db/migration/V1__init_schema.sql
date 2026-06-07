@@ -63,6 +63,7 @@ CREATE TABLE ticket_order (
     paid_at TIMESTAMP,
     created_at TIMESTAMP NOT NULL,
     CONSTRAINT uk_ticket_order_order_no UNIQUE (order_no),
+    CONSTRAINT uk_ticket_order_reservation_id UNIQUE (reservation_id),
     CONSTRAINT fk_ticket_order_user FOREIGN KEY (user_id) REFERENCES app_user (id),
     CONSTRAINT fk_ticket_order_trip FOREIGN KEY (trip_id) REFERENCES trip (id),
     CONSTRAINT fk_ticket_order_reservation FOREIGN KEY (reservation_id) REFERENCES reservation (id)
@@ -76,6 +77,7 @@ CREATE TABLE payment (
     amount_cents INTEGER NOT NULL,
     created_at TIMESTAMP NOT NULL,
     CONSTRAINT uk_payment_payment_no UNIQUE (payment_no),
+    CONSTRAINT uk_payment_order_id UNIQUE (order_id),
     CONSTRAINT fk_payment_order FOREIGN KEY (order_id) REFERENCES ticket_order (id)
 );
 
