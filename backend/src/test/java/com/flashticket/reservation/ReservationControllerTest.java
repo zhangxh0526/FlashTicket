@@ -19,7 +19,7 @@ class ReservationControllerTest {
     void reserveWrapsSuccessfulResponse() {
         ReservationController controller = new ReservationController(reservationService);
         ReserveTicketRequest request = new ReserveTicketRequest(20L, "key-1");
-        ReserveTicketResponse reservation = new ReserveTicketResponse(30L, "RESERVED");
+        ReserveTicketResponse reservation = new ReserveTicketResponse(30L, "O-30", "RESERVED");
         Authentication authentication = new UsernamePasswordAuthenticationToken("alice", null);
         when(reservationService.reserve("alice", request)).thenReturn(reservation);
 

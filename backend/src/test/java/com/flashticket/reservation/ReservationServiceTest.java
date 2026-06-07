@@ -15,6 +15,8 @@ import com.flashticket.auth.Role;
 import com.flashticket.auth.User;
 import com.flashticket.auth.UserRepository;
 import com.flashticket.common.TimeProvider;
+import com.flashticket.order.OrderService;
+import com.flashticket.order.TicketOrder;
 import com.flashticket.reservation.dto.ReserveTicketRequest;
 import com.flashticket.reservation.dto.ReserveTicketResponse;
 import com.flashticket.ticket.Trip;
@@ -30,6 +32,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -44,12 +47,22 @@ class ReservationServiceTest {
     private final ReservationRepository reservationRepository = mock(ReservationRepository.class);
     private final InventoryGateway inventoryGateway = mock(InventoryGateway.class);
     private final TimeProvider timeProvider = mock(TimeProvider.class);
+    private final OrderService orderService = mock(OrderService.class);
     private final ReservationService reservationService = new ReservationService(
             userRepository,
             tripRepository,
             reservationRepository,
             inventoryGateway,
-            timeProvider);
+            timeProvider,
+            orderService);
+
+    @BeforeEach
+    void stubOrderCreation() {
+        when(orderService.createPendingOrderIfAbsent(any(Reservation.class))).thenAnswer(invocation -> {
+            Reservation reservation = invocation.getArgument(0);
+            return order("O-" + reservation.getId(), reservation);
+        });
+    }
 
     @Test
     void existingIdempotencyReturnsExistingReservationAndDoesNotReserveStockAgain() {
@@ -66,9 +79,11 @@ class ReservationServiceTest {
                 new ReserveTicketRequest(20L, "key-1"));
 
         assertThat(response.reservationId()).isEqualTo(30L);
+        assertThat(response.orderNo()).isEqualTo("O-30");
         assertThat(response.status()).isEqualTo("RESERVED");
         verify(inventoryGateway, never()).tryReserve(anyLong(), anyInt());
         verify(reservationRepository, never()).saveAndFlush(any(Reservation.class));
+        verify(orderService).createPendingOrderIfAbsent(existing);
     }
 
     @Test
@@ -108,6 +123,7 @@ class ReservationServiceTest {
                 new ReserveTicketRequest(20L, "key-1"));
 
         assertThat(response.reservationId()).isEqualTo(30L);
+        assertThat(response.orderNo()).isEqualTo("O-30");
         assertThat(response.status()).isEqualTo("RESERVED");
 
         ArgumentCaptor<Reservation> reservationCaptor = ArgumentCaptor.forClass(Reservation.class);
@@ -159,6 +175,7 @@ class ReservationServiceTest {
                 new ReserveTicketRequest(20L, "key-1"));
 
         assertThat(response.reservationId()).isEqualTo(30L);
+        assertThat(response.orderNo()).isEqualTo("O-30");
         assertThat(response.status()).isEqualTo("RESERVED");
         verify(inventoryGateway).release(20L, 1);
     }
@@ -206,6 +223,8 @@ class ReservationServiceTest {
 
             assertThat(firstResponse.reservationId()).isEqualTo(30L);
             assertThat(secondResponse.reservationId()).isEqualTo(30L);
+            assertThat(firstResponse.orderNo()).isEqualTo("O-30");
+            assertThat(secondResponse.orderNo()).isEqualTo("O-30");
             assertThat(reserveAttempts).hasValue(1);
         } finally {
             executor.shutdownNow();
@@ -268,5 +287,18 @@ class ReservationServiceTest {
                 BASE);
         ReflectionTestUtils.setField(reservation, "id", id);
         return reservation;
+    }
+
+    private static TicketOrder order(String orderNo, Reservation reservation) {
+        TicketOrder order = new TicketOrder(
+                orderNo,
+                reservation.getUserId(),
+                reservation.getTripId(),
+                reservation.getId(),
+                5000,
+                reservation.getExpiresAt(),
+                reservation.getCreatedAt());
+        ReflectionTestUtils.setField(order, "id", reservation.getId() + 100L);
+        return order;
     }
 }

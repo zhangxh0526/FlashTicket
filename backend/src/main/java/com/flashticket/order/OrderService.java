@@ -1,0 +1,90 @@
+package com.flashticket.order;
+
+import com.flashticket.auth.AuthenticationFailedException;
+import com.flashticket.auth.User;
+import com.flashticket.auth.UserRepository;
+import com.flashticket.order.dto.OrderResponse;
+import com.flashticket.reservation.Reservation;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class OrderService {
+
+    private static final int MVP_AMOUNT_CENTS = 5000;
+    private static final int ORDER_LOCK_STRIPES = 64;
+
+    private final UserRepository userRepository;
+    private final TicketOrderRepository orderRepository;
+    private final Object[] orderLocks = new Object[ORDER_LOCK_STRIPES];
+
+    public OrderService(UserRepository userRepository, TicketOrderRepository orderRepository) {
+        this.userRepository = userRepository;
+        this.orderRepository = orderRepository;
+        for (int i = 0; i < orderLocks.length; i++) {
+            orderLocks[i] = new Object();
+        }
+    }
+
+    @Transactional
+    public TicketOrder createPendingOrderIfAbsent(Reservation reservation) {
+        if (reservation.getId() == null) {
+            throw new IllegalArgumentException("reservation id is required");
+        }
+
+        synchronized (orderLock(reservation.getId())) {
+            return orderRepository.findByReservationId(reservation.getId())
+                    .orElseGet(() -> orderRepository.saveAndFlush(new TicketOrder(
+                            generateOrderNo(),
+                            reservation.getUserId(),
+                            reservation.getTripId(),
+                            reservation.getId(),
+                            MVP_AMOUNT_CENTS,
+                            reservation.getExpiresAt(),
+                            reservation.getCreatedAt())));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderResponse> listOrders(String username) {
+        User user = requireEnabledUser(username);
+        return orderRepository.findByUserIdOrderByCreatedAtDesc(user.getId()).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrder(String username, String orderNo) {
+        User user = requireEnabledUser(username);
+        TicketOrder order = orderRepository.findByOrderNoAndUserId(orderNo, user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("order not found"));
+        return toResponse(order);
+    }
+
+    public OrderResponse toResponse(TicketOrder order) {
+        return new OrderResponse(
+                order.getOrderNo(),
+                order.getTripId(),
+                order.getStatus().name(),
+                order.getAmountCents(),
+                order.getExpiresAt());
+    }
+
+    private User requireEnabledUser(String username) {
+        return userRepository.findByUsername(username)
+                .filter(User::isEnabled)
+                .orElseThrow(() -> new AuthenticationFailedException("invalid authentication"));
+    }
+
+    private Object orderLock(Long reservationId) {
+        int index = Math.floorMod(Objects.hashCode(reservationId), orderLocks.length);
+        return orderLocks[index];
+    }
+
+    private static String generateOrderNo() {
+        return "ORD-" + UUID.randomUUID();
+    }
+}

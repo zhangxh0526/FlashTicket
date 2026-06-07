@@ -4,6 +4,8 @@ import com.flashticket.auth.AuthenticationFailedException;
 import com.flashticket.auth.User;
 import com.flashticket.auth.UserRepository;
 import com.flashticket.common.TimeProvider;
+import com.flashticket.order.OrderService;
+import com.flashticket.order.TicketOrder;
 import com.flashticket.reservation.dto.ReserveTicketRequest;
 import com.flashticket.reservation.dto.ReserveTicketResponse;
 import com.flashticket.ticket.Trip;
@@ -27,6 +29,7 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final InventoryGateway inventoryGateway;
     private final TimeProvider timeProvider;
+    private final OrderService orderService;
     private final Object[] idempotencyLocks = new Object[IDEMPOTENCY_LOCK_STRIPES];
 
     public ReservationService(
@@ -34,12 +37,14 @@ public class ReservationService {
             TripRepository tripRepository,
             ReservationRepository reservationRepository,
             InventoryGateway inventoryGateway,
-            TimeProvider timeProvider) {
+            TimeProvider timeProvider,
+            OrderService orderService) {
         this.userRepository = userRepository;
         this.tripRepository = tripRepository;
         this.reservationRepository = reservationRepository;
         this.inventoryGateway = inventoryGateway;
         this.timeProvider = timeProvider;
+        this.orderService = orderService;
         for (int i = 0; i < idempotencyLocks.length; i++) {
             idempotencyLocks[i] = new Object();
         }
@@ -95,7 +100,8 @@ public class ReservationService {
     }
 
     private ReserveTicketResponse toResponse(Reservation reservation) {
-        return new ReserveTicketResponse(reservation.getId(), reservation.getStatus());
+        TicketOrder order = orderService.createPendingOrderIfAbsent(reservation);
+        return new ReserveTicketResponse(reservation.getId(), order.getOrderNo(), reservation.getStatus());
     }
 
     private Object idempotencyLock(Long userId, Long tripId, String idempotencyKey) {
