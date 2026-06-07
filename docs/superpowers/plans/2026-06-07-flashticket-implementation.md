@@ -349,7 +349,7 @@ rtk git commit -m "feat: add backend common response layer"
 - Create Java entity and repository files listed in the file structure for `auth`, `ticket`, `reservation`, `order`, `payment`, and `audit`.
 - Test: `backend\src\test\java\com\flashticket\order\OrderEntityTest.java`
 
-- [ ] **Step 1: Create schema migration**
+- [x] **Step 1: Create schema migration**
 
 Write `V1__init_schema.sql` with tables:
 
@@ -431,7 +431,7 @@ create table audit_log (
 );
 ```
 
-- [ ] **Step 2: Create seed migration**
+- [x] **Step 2: Create seed migration**
 
 Write `V2__seed_data.sql`:
 
@@ -450,7 +450,7 @@ insert into ticket_inventory(trip_id, total_quantity, available_quantity)
 select id, 100, 100 from trip where trip_no = 'G1001';
 ```
 
-- [ ] **Step 3: Create entity enums**
+- [x] **Step 3: Create entity enums**
 
 Create `Role`, `OrderStatus`, and reservation/payment status enums:
 
@@ -473,7 +473,7 @@ public enum OrderStatus {
 }
 ```
 
-- [ ] **Step 4: Create TicketOrder entity with behavior**
+- [x] **Step 4: Create TicketOrder entity with behavior**
 
 ```java
 package com.flashticket.order;
@@ -533,7 +533,7 @@ public class TicketOrder {
 }
 ```
 
-- [ ] **Step 5: Write entity behavior test**
+- [x] **Step 5: Write entity behavior test**
 
 Create `OrderEntityTest.java`:
 
@@ -559,7 +559,7 @@ class OrderEntityTest {
 }
 ```
 
-- [ ] **Step 6: Run entity test**
+- [x] **Step 6: Run entity test**
 
 ```powershell
 rtk .\mvnw.cmd -Dtest=OrderEntityTest test
@@ -567,7 +567,7 @@ rtk .\mvnw.cmd -Dtest=OrderEntityTest test
 
 Expected: `OrderEntityTest` passes.
 
-- [ ] **Step 7: Commit domain and schema**
+- [x] **Step 7: Commit domain and schema**
 
 ```powershell
 rtk git add backend/src/main backend/src/test
