@@ -1,0 +1,115 @@
+package com.flashticket.common;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import jakarta.validation.ConstraintViolationException;
+import java.lang.reflect.Method;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+class CommonLayerTest {
+
+    @Test
+    void apiResponseOkReturnsSuccessEnvelope() {
+        ApiResponse<String> response = ApiResponse.ok("payload");
+
+        assertTrue(response.success());
+        assertEquals("OK", response.code());
+        assertEquals("success", response.message());
+        assertEquals("payload", response.data());
+    }
+
+    @Test
+    void apiResponseFailReturnsErrorEnvelopeWithoutData() {
+        ApiResponse<Void> response = ApiResponse.fail(ErrorCode.BAD_REQUEST, "invalid input");
+
+        assertFalse(response.success());
+        assertEquals("BAD_REQUEST", response.code());
+        assertEquals("invalid input", response.message());
+        assertNull(response.data());
+    }
+
+    @Test
+    void errorCodeContainsExpectedValuesInOrder() {
+        String[] names = Arrays.stream(ErrorCode.values())
+                .map(Enum::name)
+                .toArray(String[]::new);
+
+        assertArrayEquals(new String[] {
+                "BAD_REQUEST",
+                "UNAUTHORIZED",
+                "FORBIDDEN",
+                "NOT_FOUND",
+                "RATE_LIMITED",
+                "OUT_OF_STOCK",
+                "DUPLICATE_REQUEST",
+                "ORDER_EXPIRED",
+                "CONFLICT"
+        }, names);
+    }
+
+    @Test
+    void timeProviderIsSpringComponentAndReturnsCurrentInstant() {
+        assertTrue(TimeProvider.class.isAnnotationPresent(Component.class));
+
+        TimeProvider provider = new TimeProvider();
+        Instant before = Instant.now();
+        Instant value = provider.now();
+        Instant after = Instant.now();
+
+        assertNotNull(value);
+        assertFalse(value.isBefore(before));
+        assertFalse(value.isAfter(after));
+    }
+
+    @Test
+    void globalExceptionHandlerMapsBadRequestsToApiResponse() throws Exception {
+        assertTrue(GlobalExceptionHandler.class.isAnnotationPresent(RestControllerAdvice.class));
+
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+        Method validation = GlobalExceptionHandler.class.getMethod(
+                "handleValidation", MethodArgumentNotValidException.class);
+        assertHandler(validation, MethodArgumentNotValidException.class);
+
+        Method illegalArgument = GlobalExceptionHandler.class.getMethod(
+                "handleIllegalArgument", IllegalArgumentException.class);
+        assertHandler(illegalArgument, IllegalArgumentException.class);
+
+        ApiResponse<Void> response = handler.handleIllegalArgument(new IllegalArgumentException("bad argument"));
+
+        assertFalse(response.success());
+        assertEquals("BAD_REQUEST", response.code());
+        assertEquals("bad argument", response.message());
+        assertNull(response.data());
+
+        Method constraint = GlobalExceptionHandler.class.getMethod(
+                "handleConstraint", ConstraintViolationException.class);
+        assertHandler(constraint, ConstraintViolationException.class);
+        ApiResponse<Void> constraintResponse = handler.handleConstraint(
+                new ConstraintViolationException("constraint failed", Set.of()));
+        assertEquals("constraint failed", constraintResponse.message());
+    }
+
+    private static void assertHandler(Method method, Class<?> handledType) {
+        ExceptionHandler exceptionHandler = method.getAnnotation(ExceptionHandler.class);
+        ResponseStatus responseStatus = method.getAnnotation(ResponseStatus.class);
+
+        assertNotNull(exceptionHandler);
+        assertArrayEquals(new Class<?>[] { handledType }, exceptionHandler.value());
+        assertNotNull(responseStatus);
+        assertEquals(HttpStatus.BAD_REQUEST, responseStatus.value());
+    }
+}
