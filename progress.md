@@ -32,3 +32,5 @@
 - Task 4 Authentication and RBAC 完成：注册/登录、BCrypt、JWT、RBAC、AuthController、AuthService、SecurityConfig 和安全测试。
 - Task 4 质量审查发现默认 JWT 密钥、actuator 暴露、重复注册竞态和登录状态码问题，已通过后续提交修复。
 - Task 4 最终规格复审通过，质量复审通过；后端测试 40 个通过。
+- Task 5 初次规格审查通过。
+- Task 5 质量审查发现票数校验、重复车次冲突语义和列表 N+1 查询问题；决定按更严格质量口径修复。
