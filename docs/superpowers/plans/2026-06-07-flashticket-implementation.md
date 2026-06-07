@@ -408,9 +408,10 @@ create table ticket_order (
     amount_cents int not null,
     expires_at timestamp not null,
     paid_at timestamp,
-    created_at timestamp not null,
-    unique(user_id, trip_id, status)
+    created_at timestamp not null
 );
+
+Duplicate active pending orders are enforced in `OrderService` when the order workflow is implemented; the schema keeps historical canceled/paid orders valid for retry and audit.
 
 create table payment (
     id bigserial primary key,

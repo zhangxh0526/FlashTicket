@@ -25,3 +25,5 @@
 - Task 2 Backend Common Layer 完成：添加 `ApiResponse`、`ErrorCode`、`TimeProvider`、`GlobalExceptionHandler` 和 `CommonLayerTest`。
 - Task 2 规格审查通过。
 - Task 2 质量审查通过；仅记录测试层面 Minor，不阻断后续开发。
+- Task 3 初次规格审查发现 schema 字段长度/default 不完全匹配，已通过后续提交修复。
+- Task 3 质量审查发现订单唯一约束和 `TicketOrder.markPaid` 领域不变量问题；计划已修正为由后续 `OrderService` 约束活跃待支付订单，schema 保留历史订单。
